@@ -40,6 +40,7 @@
   - **挂件设置支持全部个性化定制**：
     - 📏 **挂件大小**（`64px` ~ `180px`，默认 `112px`）与 👁 **不透明度**（`35%` ~ `100%`）滑块实时预览；
     - 💭 **气泡大小** 按钮调节（`－` / `小` / `默认` / `大` / `超大` / `＋`，支持 `65%` ~ `160%` 实时缩放）；
+    - 🔠 **气泡内字体** 按钮调节（`－` / `小` / `默认` / `中` / `大` / `超大` / `＋`，支持 `75%` ~ `160%` 实时缩放）；
     - ⏱️ **互动气泡自动收起** 时长切换（`关闭` / `5秒` / `8秒` / `15秒` / `30秒`）；
     - 🎨 **默认皮肤**：内置 **`💜 经典紫瞳`** 与 **`💗💛 粉金异瞳`** 两套统一基底五帧差分皮肤一键切换；
     - 🖼️ **自定义形象**：分别上传修改 `更改主形象` / `思考差分` / `戳一戳差分` / `彩蛋差分` / `确认差分`，支持一键 `↺ 恢复默认`；
@@ -49,8 +50,8 @@
     - 📍 **四分贴边停靠**：直接按住拖拽至窗口任意边缘自动贴边吸附（靠左自动水平翻转），或点击按钮快速停靠 `右下角` / `左下角` / `右上角` / `左上角`。
 
 ### 2. 输入框统计栏 · 上下文深度观察窗 · Sidecar 侧栏
-- **输入框下方 15px 紧凑统计栏**：位于 `[data-testid="agent-input-box"]` 下方，紧凑显示轮次/步数、实时 `tok/s`、累计 Token、精准缓存命中率与上下文占比（可在「挂件设置」中随时显示/隐藏）。
-- **可滚动反重力上下文观察窗口**：点击统计栏或右键详情卡的 `🔍 上下文观察窗口` 弹出完整模态分析面板，支持切换会话查看 `System / Tools / Chat` 构成拆解、模型额度倒计时、活跃工具估算、已加载 `SKILL.md`、最重步骤 Top 5 与高频读写文件。
+- **输入框下方紧凑统计栏（支持字体大小调节）**：位于 `[data-testid="agent-input-box"]` 下方，紧凑显示轮次/步数、实时 `tok/s`、累计 Token、精准缓存命中率与上下文占比（可在「挂件设置」中随时显示/隐藏，并在「上下文观察窗口」内自由调节 `9px ~ 16px` 字体大小）。
+- **可滚动反重力上下文观察窗口**：点击统计栏或右键详情卡的 `🔍 上下文观察窗口` 弹出完整模态分析面板，内置 **🔠 底部统计栏字体** 调节条，并支持切换会话查看 `System / Tools / Chat` 构成拆解、模型额度倒计时、活跃工具估算、已加载 `SKILL.md`、最重步骤 Top 5 与高频读写文件。
 - **原生 Sidecar 侧栏面板**：同时注册 Antigravity `AUX_PANE` Sidecar（`sidecar://gemini-neko-cockpit/neko-cockpit/ui.html`）与配套对话 Skill。
 - **无损补丁机制**：通过独立分隔块 `// ===== GEMINI_NEKO_HUD_BEGIN =====` ~ `END` 注入 `app.asar` 内的 `dist/main.js` 与 `dist/preload.js` 末尾，自动生成 `.bak` 备份并完整保留 [`antigravity-zh-plugin`](https://github.com/yunjuanyunshu114-byte/antigravity-zh-plugin)（`AG_ZH`）汉化补丁。
 
@@ -277,6 +278,8 @@ git pull origin main
 - [`Akar1Sk`](https://github.com/Akar1Sk)（[PR #7](https://github.com/yunjuanyunshu114-byte/antigravity-observer/pull/7)：每日 Token 统计、18 周热力图面板与 7/14/30 天详细分解弹窗）
 - [`a5307314`](https://github.com/a5307314)（[Issue #5](https://github.com/yunjuanyunshu114-byte/antigravity-observer/issues/5)：连续摸头三段式气泡循环、气泡自动收起与 5h/周重置时间区分显示建议）
 - [`NAGOTOXIMU`](https://github.com/NAGOTOXIMU)（[Issue #8](https://github.com/yunjuanyunshu114-byte/antigravity-observer/issues/8)：推理模型 `tok/s` 测速口径分析与修复建议）
+- [`Pasitearko`](https://github.com/Pasitearko)（[Issue #16](https://github.com/yunjuanyunshu114-byte/antigravity-observer/issues/16)：底部统计栏字体放大与可调节建议）
+- [`lovely34016-boop`](https://github.com/lovely34016-boop)（[Issue #18](https://github.com/yunjuanyunshu114-byte/antigravity-observer/issues/18)：气泡内字号开放自定义调节建议）
 - [`Sutera-Diffusus/dsh-whale-musume`](https://github.com/Sutera-Diffusus/dsh-whale-musume)（静默待机与互动彩蛋理念）
 - [`subamanis/agy-cockpit`](https://github.com/subamanis/agy-cockpit)、[`n2ns/antigravity-panel`](https://github.com/n2ns/antigravity-panel)、[`YashjitPal/BetterGravity`](https://github.com/YashjitPal/BetterGravity)、[`qqxpee/antigravity2-cn`](https://github.com/qqxpee/antigravity2-cn)
 

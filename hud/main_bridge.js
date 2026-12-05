@@ -47,8 +47,10 @@
       prefsVersion: 2,
       enabled: true,
       showStatsBar: true,
+      statsBarFontSize: 10.5,
       size: 112,
       bubbleScale: 1,
+      bubbleFontScale: 1,
       bubbleAutoHideSec: 8,
       bubbleStyle: 'bars',
       opacity: 1,
@@ -155,10 +157,18 @@
       merged.prefsVersion = 2;
       merged.enabled = merged.enabled !== false;
       merged.showStatsBar = merged.showStatsBar !== false;
+      const sfs = Number(merged.statsBarFontSize);
+      merged.statsBarFontSize = Number.isFinite(sfs)
+        ? Math.max(9, Math.min(16, Math.round(sfs * 2) / 2))
+        : DEFAULT_PREFS.statsBarFontSize;
       const sz = Number(merged.size);
       merged.size = Number.isFinite(sz) ? Math.max(64, Math.min(200, Math.round(sz))) : DEFAULT_PREFS.size;
       const bs = Number(merged.bubbleScale);
       merged.bubbleScale = Number.isFinite(bs) ? Math.max(0.65, Math.min(1.6, Math.round(bs * 100) / 100)) : 1;
+      const bfs = Number(merged.bubbleFontScale);
+      merged.bubbleFontScale = Number.isFinite(bfs)
+        ? Math.max(0.75, Math.min(1.6, Math.round(bfs * 100) / 100))
+        : DEFAULT_PREFS.bubbleFontScale;
       const bAuto = Number(merged.bubbleAutoHideSec);
       merged.bubbleAutoHideSec = Number.isFinite(bAuto)
         ? (bAuto <= 0 ? 0 : Math.max(3, Math.min(60, Math.round(bAuto))))

@@ -41,12 +41,12 @@
   gap: 6px 9px;
   width: fit-content;
   max-width: calc(100% - 12px);
-  height: 15px;
-  min-height: 15px;
-  margin: 0 auto -5px;
-  padding: 0 7px;
-  font-size: 10.5px;
-  line-height: 14px;
+  height: auto;
+  min-height: calc(var(--gn-stats-fs, 10.5px) + 5px);
+  margin: 1px auto -3px;
+  padding: 1px 8px;
+  font-size: var(--gn-stats-fs, 10.5px);
+  line-height: 1.35;
   white-space: nowrap;
   overflow: hidden;
   color: var(--muted-foreground, #8e929b);
@@ -68,8 +68,8 @@
   flex-shrink: 0;
 }
 #${IDS.stats} .gn-ico {
-  width: 11px;
-  height: 11px;
+  width: calc(var(--gn-stats-fs, 10.5px) + 0.5px);
+  height: calc(var(--gn-stats-fs, 10.5px) + 0.5px);
   opacity: 0.78;
   flex-shrink: 0;
 }
@@ -78,7 +78,7 @@
   margin: 0 1px;
 }
 #${IDS.stats} .gn-compact-pill {
-  font-size: 9.5px;
+  font-size: max(9px, calc(var(--gn-stats-fs, 10.5px) - 1px));
   padding: 0 5px;
   border-radius: 999px;
   background: rgba(245, 158, 11, 0.16);
@@ -380,7 +380,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: calc(14px * var(--gn-bubble-scale, 1)) calc(14px * var(--gn-bubble-scale, 1)) calc(2px * var(--gn-bubble-scale, 1));
+  padding: calc(14px * var(--gn-bubble-scale, 1)) calc(12px * var(--gn-bubble-scale, 1)) calc(2px * var(--gn-bubble-scale, 1));
   overflow: hidden;
   transition: opacity 0.12s ease;
 }
@@ -394,13 +394,13 @@
   opacity: 0;
 }
 .gn-th-label {
-  font-size: calc(11px * var(--gn-bubble-scale, 1));
+  font-size: calc(11px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));
   font-weight: 700;
   color: #3b4b8c;
   line-height: 1.2;
 }
 .gn-th-hero {
-  font-size: calc(21px * var(--gn-bubble-scale, 1));
+  font-size: calc(21px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));
   font-weight: 900;
   line-height: 1.1;
   margin: 1px 0 2px;
@@ -408,14 +408,14 @@
   font-variant-numeric: tabular-nums;
 }
 .gn-th-sub {
-  font-size: calc(10px * var(--gn-bubble-scale, 1));
+  font-size: calc(10px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));
   font-weight: 600;
   color: #5b6b88;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
 }
 .gn-th-line {
-  font-size: calc(13px * var(--gn-bubble-scale, 1));
+  font-size: calc(13px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));
   font-weight: 800;
   color: #33418c;
   line-height: 1.35;
@@ -430,7 +430,7 @@
   stroke: #d97706;
 }
 .gn-th-proj {
-  font-size: calc(14px * var(--gn-bubble-scale, 1));
+  font-size: calc(14px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));
   font-weight: 900;
   color: #b45309;
   line-height: 1.25;
@@ -441,12 +441,12 @@
 }
 .gn-th-hint {
   margin-top: 3px;
-  font-size: calc(9px * var(--gn-bubble-scale, 1));
+  font-size: calc(9px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));
   color: #94a3b8;
   font-weight: 600;
 }
 .gn-th-bars {
-  width: 86%;
+  width: 90%;
   display: flex;
   flex-direction: column;
   gap: calc(3.5px * var(--gn-bubble-scale, 1));
@@ -462,7 +462,7 @@
   justify-content: space-between;
   gap: calc(4px * var(--gn-bubble-scale, 1));
   white-space: nowrap;
-  font-size: calc(10px * var(--gn-bubble-scale, 1));
+  font-size: calc(10px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));
   font-weight: 800;
   color: #000000;
   line-height: 1.15;
@@ -1166,8 +1166,10 @@
         prefsVersion: 2,
         enabled: true,
         showStatsBar: true,
+        statsBarFontSize: 10.5,
         size: 112,
         bubbleScale: 1,
+        bubbleFontScale: 1,
         bubbleAutoHideSec: 8,
         bubbleStyle: 'bars',
         opacity: 1,
@@ -1523,6 +1525,13 @@
     }
 
     // ---- Component A: Input Stats Bar ----
+    function applyStatsBarStyle(barEl) {
+      const bar = barEl || document.getElementById(IDS.stats);
+      if (!bar) return;
+      const fs = Math.max(9, Math.min(16, Number(hud.prefs.statsBarFontSize) || 10.5));
+      bar.style.setProperty('--gn-stats-fs', `${fs}px`);
+    }
+
     function mountStatsBarOnly() {
       if (hud.prefs.showStatsBar === false) {
         const old = document.getElementById(IDS.stats);
@@ -1541,12 +1550,15 @@
           openObserverModal();
         });
         inputBox.insertAdjacentElement('afterend', bar);
+        applyStatsBarStyle(bar);
         return true;
       }
       if (bar.previousElementSibling !== inputBox) {
         inputBox.insertAdjacentElement('afterend', bar);
+        applyStatsBarStyle(bar);
         return true;
       }
+      applyStatsBarStyle(bar);
       return false;
     }
 
@@ -1560,6 +1572,7 @@
     function updateStatsBar() {
       const bar = document.getElementById(IDS.stats);
       if (!bar) return;
+      applyStatsBarStyle(bar);
       const conv = hud.state && hud.state.conv;
       const r = 5;
       const c = 2 * Math.PI * r;
@@ -1576,7 +1589,7 @@
             <span>新对话</span>
           </span>
           <span class="gn-seg">
-            <svg class="gn-ico" viewBox="0 0 16 16" style="width:11px;height:11px;">
+            <svg class="gn-ico" viewBox="0 0 16 16">
               <circle cx="8" cy="8" r="${r}" fill="none" stroke="currentColor" stroke-opacity="0.24" stroke-width="2.2"/>
             </svg>
             <span>0%</span>
@@ -1619,7 +1632,7 @@
           <span>缓存命中 ${hitStr}</span>
         </span>
         <span class="gn-seg">
-          <svg class="gn-ico" viewBox="0 0 16 16" style="width:11px;height:11px;">
+          <svg class="gn-ico" viewBox="0 0 16 16">
             <circle cx="8" cy="8" r="${r}" fill="none" stroke="currentColor" stroke-opacity="0.24" stroke-width="2.2"/>
             ${ctxPct !== null ? `<circle cx="8" cy="8" r="${r}" fill="none" stroke="${ringColor}" stroke-width="2.2" stroke-dasharray="${fill.toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 8 8)" stroke-linecap="round"/>` : ''}
           </svg>
@@ -1693,8 +1706,10 @@
       if (!root) return;
       const sz = Math.max(64, Math.min(200, Number(hud.prefs.size) || 112));
       const bs = Math.max(0.65, Math.min(1.6, Number(hud.prefs.bubbleScale) || 1));
+      const bfs = Math.max(0.75, Math.min(1.6, Number(hud.prefs.bubbleFontScale) || 1));
       root.style.setProperty('--gn-size', `${sz}px`);
       root.style.setProperty('--gn-bubble-scale', String(bs));
+      root.style.setProperty('--gn-bubble-font-scale', String(bfs));
       root.style.opacity = String(Math.max(0.35, Math.min(1, Number(hud.prefs.opacity) ?? 1)));
       const pos = anchorToLeftTop(hud.prefs.anchor, sz);
       setPetLeftTop(pos.left, pos.top);
@@ -2303,7 +2318,7 @@
               ${renderBarRow('周额度', remWeek, textWeek, colWeek)}
               ${renderBarRow('上下文', ctxPct, textCtx, colCtx)}
             </div>
-            <div class="gn-th-hint" style="color:#000000;opacity:${tokOpacity};margin-top:calc(2px * var(--gn-bubble-scale, 1));font-size:calc(9.5px * var(--gn-bubble-scale, 1));line-height:1.1;min-height:calc(11px * var(--gn-bubble-scale, 1));">${esc(tokStr)}</div>
+            <div class="gn-th-hint" style="color:#000000;opacity:${tokOpacity};margin-top:calc(2px * var(--gn-bubble-scale, 1));font-size:calc(9.5px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));line-height:1.1;min-height:calc(11px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));">${esc(tokStr)}</div>
           `;
         }
         if (hud.bubbleStage === 3 && hud.turnSummary) {
@@ -2914,6 +2929,8 @@
       const curSize = hud.prefs.size || 112;
       const curBubbleScale = Math.max(0.65, Math.min(1.6, Number(hud.prefs.bubbleScale) || 1));
       const curBubblePct = Math.round(curBubbleScale * 100);
+      const curBubbleFontScale = Math.max(0.75, Math.min(1.6, Number(hud.prefs.bubbleFontScale) || 1));
+      const curBubbleFontPct = Math.round(curBubbleFontScale * 100);
       const rawAutoHide = Number(hud.prefs.bubbleAutoHideSec);
       const curAutoHide = Number.isFinite(rawAutoHide) ? rawAutoHide : 8;
       const curOpacity = Math.round((hud.prefs.opacity ?? 1) * 100);
@@ -2959,6 +2976,21 @@
               [1.45, '超大']
             ].map(([sc, lbl]) => `<button type="button" class="gn-chip ${Math.abs(curBubbleScale - sc) < 0.03 ? 'is-active' : ''}" data-gn-bubble-size="${sc}">${lbl}</button>`).join('')}
             <button type="button" class="gn-chip" data-gn-bubble-step="0.1" title="放大气泡">＋</button>
+          </div>
+        </div>
+
+        <div class="gn-set-row">
+          <div class="gn-set-label"><span>🔠 气泡内字体</span><span class="gn-mono" data-gn-val="bubbleFontScale">${curBubbleFontPct}%</span></div>
+          <div class="gn-chip-row">
+            <button type="button" class="gn-chip" data-gn-bubble-font-step="-0.1" title="缩小气泡字体">－</button>
+            ${[
+              [0.85, '小'],
+              [1, '默认'],
+              [1.15, '中'],
+              [1.3, '大'],
+              [1.45, '超大']
+            ].map(([sc, lbl]) => `<button type="button" class="gn-chip ${Math.abs(curBubbleFontScale - sc) < 0.03 ? 'is-active' : ''}" data-gn-bubble-font="${sc}">${lbl}</button>`).join('')}
+            <button type="button" class="gn-chip" data-gn-bubble-font-step="0.1" title="放大气泡字体">＋</button>
           </div>
         </div>
 
@@ -3445,6 +3477,26 @@
           return;
         }
 
+        const bubbleFontEl = e.target && e.target.closest ? e.target.closest('[data-gn-bubble-font]') : null;
+        if (bubbleFontEl) {
+          e.stopPropagation();
+          const nextScale = Math.max(0.75, Math.min(1.6, Math.round(Number(bubbleFontEl.getAttribute('data-gn-bubble-font')) * 100) / 100));
+          savePrefsPatch({ bubbleFontScale: nextScale });
+          renderSettingsPanel();
+          return;
+        }
+
+        const bubbleFontStepEl = e.target && e.target.closest ? e.target.closest('[data-gn-bubble-font-step]') : null;
+        if (bubbleFontStepEl) {
+          e.stopPropagation();
+          const cur = Math.max(0.75, Math.min(1.6, Number(hud.prefs.bubbleFontScale) || 1));
+          const delta = Number(bubbleFontStepEl.getAttribute('data-gn-bubble-font-step')) || 0;
+          const nextScale = Math.max(0.75, Math.min(1.6, Math.round((cur + delta) * 100) / 100));
+          savePrefsPatch({ bubbleFontScale: nextScale });
+          renderSettingsPanel();
+          return;
+        }
+
         const autoHideEl = e.target && e.target.closest ? e.target.closest('[data-gn-bubble-autohide]') : null;
         if (autoHideEl) {
           e.stopPropagation();
@@ -3626,6 +3678,25 @@
         </div>
       `;
       modal.addEventListener('click', (e) => {
+        const statsFsEl = e.target && e.target.closest ? e.target.closest('[data-gn-stats-fs]') : null;
+        if (statsFsEl) {
+          e.stopPropagation();
+          const raw = Number(statsFsEl.getAttribute('data-gn-stats-fs'));
+          const nextFs = Number.isFinite(raw) ? Math.max(9, Math.min(16, Math.round(raw * 2) / 2)) : 10.5;
+          savePrefsPatch({ statsBarFontSize: nextFs });
+          renderObserverModal();
+          return;
+        }
+        const statsFsStepEl = e.target && e.target.closest ? e.target.closest('[data-gn-stats-fs-step]') : null;
+        if (statsFsStepEl) {
+          e.stopPropagation();
+          const cur = Math.max(9, Math.min(16, Math.round((Number(hud.prefs.statsBarFontSize) || 10.5) * 2) / 2));
+          const delta = Number(statsFsStepEl.getAttribute('data-gn-stats-fs-step')) || 0;
+          const nextFs = Math.max(9, Math.min(16, Math.round((cur + delta) * 2) / 2));
+          savePrefsPatch({ statsBarFontSize: nextFs });
+          renderObserverModal();
+          return;
+        }
         if (e.target === modal || e.target.closest('[data-gn-close-modal]')) {
           closeObserverModal();
         }
@@ -3745,8 +3816,27 @@
 
       const rawHit = (bd && bd.cacheHitPct !== undefined) ? bd.cacheHitPct : (modalConv ? modalConv.cacheHitPct : null);
       const hitText = rawHit !== null && rawHit !== undefined ? `${rawHit}%` : '—';
+      const curStatsFs = Math.max(9, Math.min(16, Math.round((Number(hud.prefs.statsBarFontSize) || 10.5) * 2) / 2));
 
       const bodyHtml = `
+        <div class="gn-box" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 12px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:12px;font-weight:700;">🔠 底部统计栏字体</span>
+            <span class="gn-mono" data-gn-val="statsBarFontSize" style="font-size:11px;opacity:.8;">${curStatsFs}px</span>
+          </div>
+          <div class="gn-chip-row" style="margin-top:0;">
+            <button type="button" class="gn-chip" data-gn-stats-fs-step="-0.5" title="缩小底部字体">－</button>
+            ${[
+              [10, '小'],
+              [10.5, '默认'],
+              [12, '中'],
+              [13.5, '大'],
+              [15, '超大']
+            ].map(([sz, lbl]) => `<button type="button" class="gn-chip ${Math.abs(curStatsFs - sz) < 0.1 ? 'is-active' : ''}" data-gn-stats-fs="${sz}">${lbl}</button>`).join('')}
+            <button type="button" class="gn-chip" data-gn-stats-fs-step="0.5" title="放大底部字体">＋</button>
+          </div>
+        </div>
+
         <div class="gn-stat-cards">
           <div class="gn-box">
             <div class="gn-kv-k">轮次 / 步数</div>
