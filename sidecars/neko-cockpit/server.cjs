@@ -1591,6 +1591,9 @@ function processTranscriptLine(entry, line, isFirstLine, fallbackMtimeMs = 0) {
         const preview = cleanModelPreview(trimmedContent);
         if (preview) {
           entry.lastModelResponse = preview;
+          if (entry.prompts.length > 0) {
+            entry.prompts[entry.prompts.length - 1].aiText = preview.slice(0, 600);
+          }
         }
       }
     }
@@ -6838,12 +6841,69 @@ class AgyCockpitServer {
       return { status: 404, body: { error: 'Conversation not found' } };
     }
     const drift = this.gitCache.computeDriftForConversation(entry);
+    let prompts = [...entry.prompts];
+    let total5hPct = 0;
+    let totalWeekPct = 0;
+    try {
+      const logCandidates = [
+        path.join(__dirname, '..', '..', 'prompt_quota_log.json'),
+        path.join(os.homedir(), '.gemini', 'config', 'plugins', 'gemini-neko-cockpit', 'prompt_quota_log.json')
+      ];
+      const logPath = logCandidates.find((p) => fs.existsSync(p));
+      if (logPath) {
+        const rawLog = JSON.parse(fs.readFileSync(logPath, 'utf8'));
+        if (Array.isArray(rawLog)) {
+          const convLogs = rawLog
+            .filter((r) => r && String(r.convId || '').toLowerCase() === convId)
+            .sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0));
+          for (const r of convLogs) {
+            if (typeof r.delta5h === 'number') total5hPct += r.delta5h;
+            if (typeof r.deltaWeek === 'number') totalWeekPct += r.deltaWeek;
+          }
+          total5hPct = Math.round(total5hPct * 100) / 100;
+          totalWeekPct = Math.round(totalWeekPct * 100) / 100;
+          const pTimes = prompts.map((p) => {
+            const t = Date.parse(p.createdAt || '');
+            return Number.isFinite(t) ? t : 0;
+          });
+          prompts = prompts.map((p, idx) => {
+            const startMs = pTimes[idx];
+            const endMs = idx + 1 < pTimes.length && pTimes[idx + 1] > startMs ? pTimes[idx + 1] : Infinity;
+            let q5 = 0;
+            let qw = 0;
+            let qTok = 0;
+            let matched = false;
+            if (startMs > 0) {
+              for (const r of convLogs) {
+                const at = Number(r.at) || 0;
+                if (at >= startMs - 5000 && at < endMs) {
+                  matched = true;
+                  if (typeof r.delta5h === 'number') q5 += r.delta5h;
+                  if (typeof r.deltaWeek === 'number') qw += r.deltaWeek;
+                  if (typeof r.deltaTokens === 'number') qTok += r.deltaTokens;
+                }
+              }
+            }
+            return matched
+              ? {
+                  ...p,
+                  quota5hPct: Math.round(q5 * 100) / 100,
+                  quotaWeekPct: Math.round(qw * 100) / 100,
+                  deltaTokens: qTok
+                }
+              : p;
+          });
+        }
+      }
+    } catch {}
     return {
       status: 200,
       body: {
         id: entry.id,
         checkpointOverview: entry.checkpointOverview,
-        prompts: [...entry.prompts].reverse(),
+        prompts: prompts.reverse(),
+        total5hPct,
+        totalWeekPct,
         missedCommits: drift.missedCommits,
         commitsBehind: drift.commitsBehind
       }
