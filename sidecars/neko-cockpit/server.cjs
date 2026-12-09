@@ -5045,7 +5045,28 @@ class AgyCockpitServer {
           (lsMeta && (lsMeta.status === 'CASCADE_RUN_STATUS_RUNNING' || lsMeta.status === 'CASCADE_RUN_STATUS_BUSY'))
         );
         const hasBase = Boolean(this.turnBaselines[cid]);
-        if (!hasBase && isRunning) {
+        const baseObj = hasBase ? this.turnBaselines[cid] : null;
+        const curPromptIdx = Number(entry.promptCount) || 0;
+        if (hasBase && curPromptIdx > (Number(baseObj.promptIndex) || 0)) {
+          finishedList.push({ entry, base: baseObj });
+          if (isRunning) {
+            if (!this.cachedQuota || Date.now() - (this.cachedQuota.fetchedAtMs || 0) > 8000) {
+              await this.refreshQuotaSummary({ maxAgeMs: 4000 });
+            }
+            const { used5h, usedWeek } = this.extractQuotaUsedPair(this.cachedQuota);
+            this.turnBaselines[cid] = {
+              convId: cid,
+              promptIndex: curPromptIdx,
+              totalTokens: Number(entry.totalTokens) || 0,
+              used5h,
+              usedWeek,
+              startedAt: Date.now()
+            };
+          } else {
+            delete this.turnBaselines[cid];
+          }
+          baselinesDirty = true;
+        } else if (!hasBase && isRunning) {
           if (!this.cachedQuota || Date.now() - (this.cachedQuota.fetchedAtMs || 0) > 8000) {
             await this.refreshQuotaSummary({ maxAgeMs: 4000 });
           }
