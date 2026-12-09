@@ -1445,17 +1445,21 @@
             if (Array.isArray(raw)) list = raw;
           }
         } catch {}
-        list.push({
-          convId,
-          delta5h: typeof entry.delta5h === 'number' ? entry.delta5h : null,
-          deltaWeek: typeof entry.deltaWeek === 'number' ? entry.deltaWeek : null,
-          deltaTokens: Number(entry.deltaTokens) || 0,
-          model: String(entry.model || ''),
-          at: Number(entry.at) || Date.now()
-        });
-        if (list.length > 2000) list = list.slice(list.length - 2000);
-        fs.mkdirSync(path.dirname(PROMPT_QUOTA_LOG_PATH), { recursive: true });
-        fs.writeFileSync(PROMPT_QUOTA_LOG_PATH, JSON.stringify(list), 'utf8');
+        const nowAt = Number(entry.at) || Date.now();
+        const dup = list.some((r) => r && String(r.convId || '').toLowerCase() === convId && Math.abs((Number(r.at) || 0) - nowAt) < 15000);
+        if (!dup) {
+          list.push({
+            convId,
+            delta5h: typeof entry.delta5h === 'number' ? entry.delta5h : null,
+            deltaWeek: typeof entry.deltaWeek === 'number' ? entry.deltaWeek : null,
+            deltaTokens: Number(entry.deltaTokens) || 0,
+            model: String(entry.model || ''),
+            at: nowAt
+          });
+          if (list.length > 2000) list = list.slice(list.length - 2000);
+          fs.mkdirSync(path.dirname(PROMPT_QUOTA_LOG_PATH), { recursive: true });
+          fs.writeFileSync(PROMPT_QUOTA_LOG_PATH, JSON.stringify(list), 'utf8');
+        }
         return { ok: true };
       } catch (err) {
         return { ok: false, error: err.message };
