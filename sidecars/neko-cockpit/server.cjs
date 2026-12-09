@@ -5925,11 +5925,11 @@ class AgyCockpitServer {
           );
         }
       } else {
-        let modelRpcRes = await callLanguageServerRpc('GetCascadeModelConfigData', {}, 4000);
+        let modelRpcRes = await callLanguageServerRpc('GetCascadeModelConfigData', {}, 6000);
         let parsedCatalog = (!modelRpcRes || modelRpcRes.error) ? null : parseCascadeModelConfigs(modelRpcRes);
-        for (let attempt = 0; attempt < 2 && parsedCatalog && parsedCatalog.models.length === 0; attempt++) {
+        for (let attempt = 0; attempt < 2 && (!parsedCatalog || parsedCatalog.models.length === 0); attempt++) {
           await new Promise((r) => setTimeout(r, 2500));
-          modelRpcRes = await callLanguageServerRpc('GetCascadeModelConfigData', {}, 4000);
+          modelRpcRes = await callLanguageServerRpc('GetCascadeModelConfigData', {}, 6000);
           parsedCatalog = (!modelRpcRes || modelRpcRes.error) ? null : parseCascadeModelConfigs(modelRpcRes);
         }
         if (modelRpcRes && modelRpcRes.error) {
