@@ -2099,19 +2099,20 @@
       hud.turnEndTimer = setTimeout(async () => {
         hud.turnEndTimer = null;
         if (isThinkingNow()) return;
-        if (targetConvId && detectActiveConvId() !== targetConvId) return;
+        const stillOnSameConv = !targetConvId || detectActiveConvId() === targetConvId;
         try {
           const data = await ipcRenderer.invoke('neko-hud:get-state', targetConvId, 'turn-end');
           if (isThinkingNow()) return;
-          if (targetConvId && detectActiveConvId() !== targetConvId) return;
           if (data && data.ok) {
             if (!targetConvId) data.conv = null;
-            hud.state = data;
-            ensureStatsBar();
-            if (hud.modalOpen) renderObserverModal();
-            if (hud.dailyModalOpen) loadDailyTokensData(true);
-            if (hud.panelMode === 'card') renderTelemetryCard();
-            else if (hud.panelMode === 'daily') loadDailyHeatmapData(true);
+            if (stillOnSameConv) {
+              hud.state = data;
+              ensureStatsBar();
+              if (hud.modalOpen) renderObserverModal();
+              if (hud.dailyModalOpen) loadDailyTokensData(true);
+              if (hud.panelMode === 'card') renderTelemetryCard();
+              else if (hud.panelMode === 'daily') loadDailyHeatmapData(true);
+            }
           }
         } catch {}
 
