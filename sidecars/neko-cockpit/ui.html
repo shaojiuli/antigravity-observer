@@ -1803,15 +1803,54 @@
       gap: 4px;
     }
     .qs-bd-linked-sub {
-      margin-left: 4px;
-      padding-left: 9px;
-      border-left: 2px solid rgba(16, 185, 129, 0.55);
+      margin-left: 0;
+      padding-left: 0;
+      border-left: none;
       display: flex;
       flex-direction: column;
       gap: 4px;
     }
-    .qs-bd-linked-sub.is-sudden {
-      border-left-color: rgba(245, 158, 11, 0.65);
+    .qs-bd-row.has-inline-reset .qs-bd-row-top {
+      position: relative;
+      padding-left: 10px;
+      gap: 8px;
+    }
+    .qs-bd-row.has-inline-reset .qs-bd-row-top::before {
+      content: "";
+      position: absolute;
+      left: 3px;
+      top: -2px;
+      bottom: -1px;
+      width: 2px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.55);
+      pointer-events: none;
+    }
+    .qs-bd-row.has-inline-reset.is-sudden .qs-bd-row-top::before {
+      background: rgba(245, 158, 11, 0.65);
+    }
+    .qs-bd-reset-inline {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 4px;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1.45;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: rgba(16, 185, 129, 0.13);
+      color: var(--qs-green);
+      text-decoration: none;
+    }
+    .qs-bd-reset-inline.is-sudden {
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--qs-amber);
     }
     .qs-bd-row {
       display: flex;
@@ -5255,15 +5294,29 @@
         return 14;
       }
 
+      function fmtRelativeWeekday(targetDate, nowMs) {
+        const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+        const base = new Date(nowMs || Date.now());
+        base.setHours(0, 0, 0, 0);
+        const target = new Date(targetDate.getTime());
+        target.setHours(0, 0, 0, 0);
+        const baseDow = (base.getDay() + 6) % 7;
+        const targetDow = (target.getDay() + 6) % 7;
+        const baseMon = base.getTime() - baseDow * 86400000;
+        const targetMon = target.getTime() - targetDow * 86400000;
+        const weekDiff = Math.round((targetMon - baseMon) / (7 * 86400000));
+        const wd = weekdays[target.getDay()];
+        return weekDiff === 1 ? ('下' + wd) : wd;
+      }
+
       function fmtNextWeeklyResetFull(resetMs) {
         if (!resetMs || resetMs <= 0) return '';
         const d = new Date(resetMs);
-        const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
         const mm = String(d.getMonth() + 1).padStart(2, '0');
         const dd = String(d.getDate()).padStart(2, '0');
         const hh = String(d.getHours()).padStart(2, '0');
         const mi = String(d.getMinutes()).padStart(2, '0');
-        return mm + '/' + dd + '（' + weekdays[d.getDay()] + '）' + hh + ':' + mi;
+        return mm + '/' + dd + '（' + fmtRelativeWeekday(d, Date.now()) + '）' + hh + ':' + mi;
       }
 
       function renderQuotaBreakdownCard(data, range, fmtDropPct) {
@@ -5310,13 +5363,32 @@
         const todayUsed = todayItem && typeof todayItem.usedWeek === 'number' ? todayItem.usedWeek : 0;
         const todayZero = new Date(nowMs);
         todayZero.setHours(0, 0, 0, 0);
-        const daysFromTodayStart = nextRstMs > nowMs ? Math.max(0, (nextRstMs - todayZero.getTime()) / 86400000) : 0;
-        const wholeDaysInclToday = Math.floor(daysFromTodayStart);
-        const dailyPaceStep = (todayStartRem !== null && wholeDaysInclToday >= 1)
-          ? (todayStartRem / wholeDaysInclToday)
+        let calendarDaysInclToday = 0;
+        if (nextRstMs > nowMs) {
+          const resetDayZero = new Date(nextRstMs);
+          resetDayZero.setHours(0, 0, 0, 0);
+          calendarDaysInclToday = Math.max(1, Math.round((resetDayZero.getTime() - todayZero.getTime()) / 86400000) + 1);
+        }
+        const dailyPaceStep = (todayStartRem !== null && calendarDaysInclToday >= 1)
+          ? (todayStartRem / calendarDaysInclToday)
           : 0;
 
-        const renderSingleRow = (it) => {
+        const buildInlineResetBadge = (rst) => {
+          const isSudden = rst.type === 'sudden';
+          const isOfficial = rst.source === 'resetgemini';
+          const labelTxt = isSudden
+            ? ('⚡ 突发重置 · ' + fmtAxisDate(rst.ts, 'week'))
+            : ('↻ 正常周重置 · ' + fmtAxisDate(rst.ts, 'week'));
+          const tipTxt = (isOfficial ? ('[ResetGemini] ' + (rst.summary || rst.title || '官方全员重置') + '\n') : '') +
+            fmtFullDateTime(rst.ts) + (typeof rst.fromPct === 'number' ? (' · ' + rst.fromPct + '% → ' + (rst.toPct ?? 100) + '%') : '');
+          if (isOfficial && rst.link) {
+            return '<a class="qs-bd-reset-inline is-sudden" href="' + escapeHtml(rst.link) + '" target="_blank" rel="noopener noreferrer" title="' + escapeHtml(tipTxt) + '">' + escapeHtml(labelTxt) + '</a>';
+          }
+          return '<span class="qs-bd-reset-inline' + (isSudden ? ' is-sudden' : '') + '" title="' + escapeHtml(tipTxt) + '">' + escapeHtml(labelTxt) + '</span>';
+        };
+
+        let paceTicksRendered = false;
+        const renderSingleRow = (it, inlineReset) => {
           if (it.kind === 'reset') {
             const isSudden = it.type === 'sudden';
             const isOfficial = it.source === 'resetgemini';
@@ -5344,15 +5416,21 @@
           if (used5 > 0) numParts.push('<span class="v-5h">5h -' + fmtDropPct(used5) + '</span>');
 
           let paceTicksHtml = '';
-          if (unit === 'day' && it.dateKey === todayDk && wholeDaysInclToday >= 2 && todayStartRem > 0) {
+          if (!paceTicksRendered && unit === 'day' && it.dateKey === todayDk && calendarDaysInclToday >= 2 && todayStartRem > 0) {
+            paceTicksRendered = true;
             let cells = '';
-            for (let k = 0; k < wholeDaysInclToday; k++) cells += '<span class="qs-bd-pace-cell"></span>';
-            paceTicksHtml = '<div class="qs-bd-pace-grid" style="width:' + todayStartRem.toFixed(2) + '%;grid-template-columns:repeat(' + wholeDaysInclToday + ',minmax(0,1fr));">' + cells + '</div>';
+            for (let k = 0; k < calendarDaysInclToday; k++) cells += '<span class="qs-bd-pace-cell"></span>';
+            paceTicksHtml = '<div class="qs-bd-pace-grid" style="width:' + todayStartRem.toFixed(2) + '%;grid-template-columns:repeat(' + calendarDaysInclToday + ',minmax(0,1fr));">' + cells + '</div>';
           }
 
-          return '<div class="qs-bd-row" title="期初 ' + it.startRem + '% → 期末 ' + remW + '%（消耗 ' + usedW + '%）' + (paceTicksHtml ? (' · 虚线每格 = 日均 ' + (Math.round(dailyPaceStep * 10) / 10) + '%') : '') + '">' +
+          const leftHtml = inlineReset
+            ? buildInlineResetBadge(inlineReset)
+            : ('<span class="qs-bd-date">' + escapeHtml(it.label) + '</span>');
+          const rowCls = 'qs-bd-row' + (inlineReset ? (' has-inline-reset' + (inlineReset.type === 'sudden' ? ' is-sudden' : '')) : '');
+
+          return '<div class="' + rowCls + '" title="期初 ' + it.startRem + '% → 期末 ' + remW + '%（消耗 ' + usedW + '%）' + (paceTicksHtml ? (' · 虚线每格 = 日均 ' + (Math.round(dailyPaceStep * 10) / 10) + '%') : '') + '">' +
             '<div class="qs-bd-row-top">' +
-              '<span class="qs-bd-date">' + escapeHtml(it.label) + '</span>' +
+              leftHtml +
               '<span class="qs-bd-nums">' + numParts.join(' · ') + '</span>' +
             '</div>' +
             '<div class="qs-bd-track">' +
@@ -5378,11 +5456,21 @@
               const slice = visible.slice(i, j);
               const anySudden = slice.some((x) => x.kind === 'reset' && x.type === 'sudden');
               const headHtml = renderSingleRow(slice[0]);
-              const tailHtml = slice.slice(1).map(renderSingleRow).join('');
+              const tailParts = [];
+              for (let k = 1; k < slice.length; k++) {
+                const cur = slice[k];
+                const next = slice[k + 1];
+                if (cur.kind === 'reset' && next && next.kind !== 'reset') {
+                  tailParts.push(renderSingleRow(next, cur));
+                  k += 1;
+                } else {
+                  tailParts.push(renderSingleRow(cur));
+                }
+              }
               groupedBlocks.push(
                 '<div class="qs-bd-linked-group">' +
                   headHtml +
-                  '<div class="qs-bd-linked-sub' + (anySudden ? ' is-sudden' : '') + '">' + tailHtml + '</div>' +
+                  '<div class="qs-bd-linked-sub' + (anySudden ? ' is-sudden' : '') + '">' + tailParts.join('') + '</div>' +
                 '</div>'
               );
               i = j - 1;
@@ -5399,20 +5487,30 @@
         let upcomingHtml = '';
         if (nextRstMs > nowMs) {
           const d = new Date(nextRstMs);
-          const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
           const mm = String(d.getMonth() + 1).padStart(2, '0');
           const dd = String(d.getDate()).padStart(2, '0');
           const hh = String(d.getHours()).padStart(2, '0');
           const mi = String(d.getMinutes()).padStart(2, '0');
-          const leftTxt = '预计周重置 · ' + mm + '/' + dd + ' ' + hh + ':' + mi + '（' + weekdays[d.getDay()] + '）';
+          const resetDateStr = mm + '/' + dd + ' ' + hh + ':' + mi + '（' + fmtRelativeWeekday(d, nowMs) + '）';
+          const leftHtml = '预计周重置 · <strong style="font-weight:700;">' + escapeHtml(resetDateStr) + '</strong>';
+
+          const remMsNow = Math.max(0, nextRstMs - nowMs);
+          const remTotalMin = Math.ceil(remMsNow / 60000);
+          const remH = Math.floor(remTotalMin / 60);
+          const remM = remTotalMin % 60;
+          const remHmStr = (remH > 0 ? (remH + 'h') : '') + String(remM).padStart(2, '0') + 'm';
 
           let rightTxt = '';
           if (todayStartRem !== null) {
-            if (wholeDaysInclToday >= 2) {
-              const perDay = Math.round(dailyPaceStep * 10) / 10;
-              rightTxt = '用完需日均 ' + perDay + '%/天（今日已用 ' + todayUsed + '%）';
+            const perDay = Math.round(dailyPaceStep * 10) / 10;
+            if (remMsNow < 86400000) {
+              if (calendarDaysInclToday >= 2) {
+                rightTxt = '剩余 ' + remHmStr + ' · 日均 ' + perDay + '%/天（今日已用 ' + todayUsed + '%）';
+              } else {
+                rightTxt = '剩余 ' + remHmStr + ' · 余 ' + (curRemW !== null ? curRemW : todayStartRem) + '%（今日已用 ' + todayUsed + '%）';
+              }
             } else {
-              rightTxt = '剩不足整天 · 余 ' + (curRemW !== null ? curRemW : todayStartRem) + '%（今日已用 ' + todayUsed + '%）';
+              rightTxt = '用完需日均 ' + perDay + '%/天（今日已用 ' + todayUsed + '%）';
             }
           }
 
@@ -5439,7 +5537,7 @@
 
           upcomingHtml = '<div class="qs-bd-upcoming-reset' + (isWarn ? ' is-warn' : '') + '">' +
             '<div class="qs-bd-upcoming-top">' +
-              '<span>' + escapeHtml(leftTxt) + '</span>' +
+              '<span>' + leftHtml + '</span>' +
               (rightTxt ? '<span class="qs-bd-upcoming-right">' + escapeHtml(rightTxt) + '</span>' : '') +
             '</div>' +
             paceHtml +
