@@ -625,6 +625,7 @@
   display: flex;
   flex-direction: column;
   gap: calc(3.5px * var(--gn-bubble-scale, 1));
+  margin-top: calc(6px * var(--gn-bubble-scale, 1));
 }
 .gn-th-bar-row {
   display: flex;

@@ -1533,15 +1533,30 @@
     .qs-wrap {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      padding-bottom: 12px;
+      gap: 7px;
+      padding-bottom: 10px;
     }
     .qs-card {
       background: var(--card, rgba(255, 255, 255, 0.04));
       border: 1px solid var(--border, rgba(148, 163, 184, 0.22));
       border-radius: 12px;
-      padding: 12px 13px;
+      padding: 9px 12px;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    .qs-card.is-collapsed {
+      padding: 6px 10px;
+      border-radius: 9px;
+    }
+    .qs-card.is-collapsed .qs-date-range-label {
+      font-size: 11.5px;
+    }
+    .qs-card.is-collapsed .qs-select {
+      padding: 2px 22px 2px 8px;
+      font-size: 11px;
+    }
+    .qs-card.is-collapsed .qs-collapse-btn {
+      width: 22px;
+      height: 22px;
     }
     .qs-toolbar {
       display: flex;
@@ -1732,44 +1747,117 @@
       justify-content: space-between;
       gap: 8px;
     }
+    .qs-collapse-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border-radius: 6px;
+      border: 1px solid var(--qs-select-border);
+      background: var(--qs-select-bg);
+      color: var(--muted-foreground, #64748b);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.14s, color 0.14s, transform 0.16s ease;
+    }
+    .qs-collapse-btn:hover {
+      background: var(--qs-seg-bg);
+      color: var(--foreground, #1e293b);
+    }
+    .qs-collapse-btn svg {
+      transition: transform 0.16s ease;
+    }
+    .qs-collapse-btn.is-collapsed svg {
+      transform: rotate(180deg);
+    }
     .qs-bd-upcoming-reset {
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      padding: 6px 10px;
-      border-radius: 7px;
+      gap: 4px;
+      padding: 6px 9px;
+      border-radius: 8px;
       font-size: 11px;
-      line-height: 1.35;
+      line-height: 1.3;
       background: var(--qs-info-bg);
       border: 1px solid var(--qs-info-border);
       color: var(--foreground, #1e293b);
     }
     .qs-bd-upcoming-reset.is-warn {
-      background: rgba(245, 158, 11, 0.08);
+      background: rgba(245, 158, 11, 0.07);
       border-color: rgba(245, 158, 11, 0.35);
     }
     .qs-bd-upcoming-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      row-gap: 2px;
+      row-gap: 4px;
       column-gap: 8px;
       flex-wrap: wrap;
     }
-    .qs-bd-upcoming-right {
-      font-weight: 600;
-      color: var(--qs-purple);
+    .qs-bd-reset-title {
+      color: var(--muted-foreground, #64748b);
+      font-size: 11px;
       white-space: nowrap;
     }
-    .qs-bd-upcoming-pace {
+    .qs-bd-reset-title strong {
+      color: var(--foreground, #111827);
+      font-weight: 700;
+    }
+    .qs-bd-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 7px;
+      border-radius: 999px;
       font-size: 10.5px;
-      line-height: 1.35;
-      color: var(--muted-foreground, #64748b);
-    }
-    .qs-bd-upcoming-pace.is-warn {
-      color: var(--qs-amber);
       font-weight: 600;
+      white-space: nowrap;
+      background: rgba(16, 185, 129, 0.12);
+      color: var(--qs-green);
     }
+    .qs-bd-status-pill.is-warn {
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--qs-amber);
+    }
+    .qs-bd-metrics-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      padding-top: 5px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.25);
+      row-gap: 3px;
+      column-gap: 8px;
+    }
+    .qs-bd-metric {
+      display: inline-flex;
+      flex-direction: row;
+      align-items: baseline;
+      gap: 4px;
+      min-width: 0;
+      white-space: nowrap;
+    }
+    .qs-bd-metric + .qs-bd-metric {
+      padding-left: 8px;
+      border-left: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .qs-bd-metric-lbl {
+      font-size: 10.5px;
+      color: var(--muted-foreground, #64748b);
+      white-space: nowrap;
+    }
+    .qs-bd-metric-val {
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--foreground, #1e293b);
+      white-space: nowrap;
+    }
+    .qs-bd-metric-val.is-purple { color: var(--qs-purple); }
+    .qs-bd-metric-val.is-green { color: var(--qs-green); }
+    .qs-bd-metric-val.is-warn { color: var(--qs-amber); }
     .qs-chart-head.is-collapsible {
       cursor: pointer;
       user-select: none;
@@ -1807,7 +1895,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
     .qs-bd-unit-seg {
       display: inline-flex;
@@ -2054,7 +2142,7 @@
     }
     .qs-chart-svg {
       width: 100%;
-      height: 172px;
+      height: auto;
       display: block;
       overflow: visible;
     }
@@ -2783,6 +2871,7 @@
         quotaStatsBreakdownUnit: (function () { try { return localStorage.getItem('neko_qs_bd_unit') === 'week' ? 'week' : 'day'; } catch { return 'day'; } })(),
         quotaStatsBreakdownLimit: 14,
         quotaStatsBreakdownWeekLimit: 9,
+        quotaStatsTopCollapsed: (function () { try { return localStorage.getItem('neko_qs_top_collapsed') === '1'; } catch { return false; } })(),
         quotaStatsChartCollapsed: (function () { try { return localStorage.getItem('neko_qs_chart_collapsed') === '1'; } catch { return false; } })(),
         quotaStatsData: null,
         quotaStatsLoading: false,
@@ -5708,7 +5797,6 @@
           const hh = String(d.getHours()).padStart(2, '0');
           const mi = String(d.getMinutes()).padStart(2, '0');
           const resetDateStr = mm + '/' + dd + ' ' + hh + ':' + mi + '（' + fmtRelativeWeekday(d, nowMs) + '）';
-          const leftHtml = '预计周重置 · <strong style="font-weight:700;">' + escapeHtml(resetDateStr) + '</strong>';
 
           const remMsNow = Math.max(0, nextRstMs - nowMs);
           const remTotalMin = Math.ceil(remMsNow / 60000);
@@ -5716,47 +5804,52 @@
           const remM = remTotalMin % 60;
           const remHmStr = (remH > 0 ? (remH + 'h') : '') + String(remM).padStart(2, '0') + 'm';
 
-          let rightTxt = '';
-          if (todayStartRem !== null) {
-            const perDay = Math.round(dailyPaceStep * 10) / 10;
-            if (remMsNow < 86400000) {
-              if (calendarDaysInclToday >= 2) {
-                rightTxt = '剩余 ' + remHmStr + ' · 日均 ' + perDay + '%/天（今日已用 ' + todayUsed + '%）';
-              } else {
-                rightTxt = '剩余 ' + remHmStr + ' · 余 ' + (curRemW !== null ? curRemW : todayStartRem) + '%（今日已用 ' + todayUsed + '%）';
-              }
-            } else {
-              rightTxt = '用完需日均 ' + perDay + '%/天（今日已用 ' + todayUsed + '%）';
-            }
-          }
+          const perDay = Math.round(dailyPaceStep * 10) / 10;
+          const metric1Lbl = remMsNow < 86400000
+            ? (calendarDaysInclToday >= 2 ? '剩余时间' : '当前剩余')
+            : '日均可用';
+          const metric1Val = remMsNow < 86400000
+            ? (calendarDaysInclToday >= 2 ? remHmStr : ((curRemW !== null ? curRemW : todayStartRem) + '%'))
+            : (todayStartRem !== null ? (perDay + '%/天') : '--');
 
           // Pace prediction starting from day 4 (elapsed >= 3 days since cycle start)
           const cycleStartMs = nextRstMs - 7 * 86400000;
           const elapsedDays = (nowMs - cycleStartMs) / 86400000;
           const remDays = Math.max(0, (nextRstMs - nowMs) / 86400000);
-          let paceHtml = '';
           let isWarn = false;
+          let statusPillHtml = '';
+          let metric3Val = '--';
+          let metric3Cls = '';
           if (elapsedDays >= 3 && curRemW !== null) {
             const cycleUsed = Math.max(0, 100 - curRemW);
             const avgDaily = Math.round((cycleUsed / elapsedDays) * 10) / 10;
             const projectedUsed = cycleUsed + (cycleUsed / elapsedDays) * remDays;
+            metric3Val = avgDaily + '%/天';
             if (projectedUsed > 100 && avgDaily > 0) {
               isWarn = true;
+              metric3Cls = ' is-warn';
               const daysUntilEmpty = curRemW / (cycleUsed / elapsedDays);
               const earlyDays = Math.max(0.1, Math.round((remDays - daysUntilEmpty) * 10) / 10);
-              paceHtml = '<div class="qs-bd-upcoming-pace is-warn">⚠️ 按前3天日均 ' + avgDaily + '%/天，预计会用超（可能提前 ' + earlyDays + ' 天用完）</div>';
+              statusPillHtml = '<span class="qs-bd-status-pill is-warn">⚠ 预计提前 ' + earlyDays + ' 天用完</span>';
             } else {
+              metric3Cls = ' is-green';
               const estRem = Math.max(0, Math.round((100 - projectedUsed)));
-              paceHtml = '<div class="qs-bd-upcoming-pace">按前3天日均 ' + avgDaily + '%/天，不会用超（预计重置时余 ' + estRem + '%）</div>';
+              statusPillHtml = '<span class="qs-bd-status-pill">✓ 预计余 ' + estRem + '%</span>';
             }
+          } else if (remMsNow < 86400000) {
+            statusPillHtml = '<span class="qs-bd-status-pill">剩 ' + escapeHtml(remHmStr) + '</span>';
           }
 
           upcomingHtml = '<div class="qs-bd-upcoming-reset' + (isWarn ? ' is-warn' : '') + '">' +
             '<div class="qs-bd-upcoming-top">' +
-              '<span>' + leftHtml + '</span>' +
-              (rightTxt ? '<span class="qs-bd-upcoming-right">' + escapeHtml(rightTxt) + '</span>' : '') +
+              '<span class="qs-bd-reset-title">↻ <strong>' + escapeHtml(resetDateStr) + '</strong> 重置</span>' +
+              statusPillHtml +
             '</div>' +
-            paceHtml +
+            '<div class="qs-bd-metrics-row">' +
+              '<div class="qs-bd-metric"><span class="qs-bd-metric-lbl">' + metric1Lbl + '</span><span class="qs-bd-metric-val is-purple">' + escapeHtml(metric1Val) + '</span></div>' +
+              '<div class="qs-bd-metric"><span class="qs-bd-metric-lbl">今日已用</span><span class="qs-bd-metric-val">' + escapeHtml(String(todayUsed)) + '%</span></div>' +
+              '<div class="qs-bd-metric"><span class="qs-bd-metric-lbl">近3天日均</span><span class="qs-bd-metric-val' + metric3Cls + '">' + escapeHtml(metric3Val) + '</span></div>' +
+            '</div>' +
           '</div>';
         }
 
@@ -5824,12 +5917,14 @@
         const remWClass = remW === null ? '' : (remW <= 10 ? 'is-red' : (remW <= 30 ? 'is-amber' : 'is-green'));
 
         // Build SVG chart
-        const W = 420;
-        const H = 172;
+        const rawCardW = Math.round(container.clientWidth || 440) - 28;
+        const W = Math.max(260, rawCardW);
+        const H = Math.round(Math.max(132, Math.min(176, W * 0.31)));
+        state._qsLastChartW = W;
         const padL = 32;
         const padR = 12;
         const padT = 8;
-        const padB = 22;
+        const padB = 18;
         const plotW = W - padL - padR;
         const plotH = H - padT - padB;
         const tStart = data.windowStartMs || (pts.length ? pts[0].ts : Date.now() - 86400000);
@@ -5862,7 +5957,7 @@
           const x = xOf(ts).toFixed(1);
           svgGrid += '<line x1="' + x + '" y1="' + padT + '" x2="' + x + '" y2="' + (padT + plotH) + '" stroke="rgba(148,163,184,0.14)" stroke-dasharray="3 3" stroke-width="1"/>';
           const anchor = i === 0 ? 'start' : (i === xTickCount - 1 ? 'end' : 'middle');
-          svgGrid += '<text x="' + x + '" y="' + (H - 8) + '" text-anchor="' + anchor + '" font-size="9.5" fill="rgba(148,163,184,0.9)">' + escapeHtml(fmtAxisDate(ts, isShortAxis ? 'today' : 'week')) + '</text>';
+          svgGrid += '<text x="' + x + '" y="' + (H - 5) + '" text-anchor="' + anchor + '" font-size="9.5" fill="rgba(148,163,184,0.9)">' + escapeHtml(fmtAxisDate(ts, isShortAxis ? 'today' : 'week')) + '</text>';
         }
 
         let weekLayer = '';
@@ -5983,13 +6078,20 @@
             '</div>'
           : '';
 
+        const topCollapsed = Boolean(state.quotaStatsTopCollapsed);
+        const topCollapseBtnHtml =
+          '<button type="button" class="qs-collapse-btn' + (topCollapsed ? ' is-collapsed' : '') + '" data-action="qs-toggle-top" title="' + (topCollapsed ? '展开趋势卡片' : '收起趋势卡片') + '" aria-label="' + (topCollapsed ? '展开趋势卡片' : '收起趋势卡片') + '">' +
+            '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>' +
+          '</button>';
+
         container.innerHTML =
           '<div class="qs-wrap">' +
-            '<div class="qs-card">' +
-              '<div class="qs-toolbar" style="margin-bottom:7px;">' +
+            '<div class="qs-card' + (topCollapsed ? ' is-collapsed' : '') + '">' +
+              '<div class="qs-toolbar" style="margin-bottom:' + (topCollapsed ? '0' : '7px') + ';">' +
                 '<span class="qs-date-range-label">' + escapeHtml(fmtSpanTitle(tStart, tEnd)) + '</span>' +
-                '<div class="qs-controls-right">' + poolOptionsHtml + metricSelectHtml + '</div>' +
+                '<div class="qs-controls-right">' + poolOptionsHtml + metricSelectHtml + topCollapseBtnHtml + '</div>' +
               '</div>' +
+              (topCollapsed ? '' : (
               '<div class="qs-seg" style="margin-bottom:8px;">' + rangeBtns + '</div>' +
               customRowHtml +
               '<div class="qs-summary-line" style="border-top:none;padding-top:2px;">' +
@@ -6012,7 +6114,7 @@
                   '<div class="qs-hover-pill" id="qs-hover-pill" style="display:none;top:2px;"></div>' +
                   '<div class="qs-reset-hover-pop" id="qs-reset-hover-pop" style="display:none;"></div>' +
                   (pts.length > 0
-                    ? '<svg class="qs-chart-svg" id="qs-chart-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
+                    ? '<svg class="qs-chart-svg" id="qs-chart-svg" viewBox="0 0 ' + W + ' ' + H + '" style="height:' + H + 'px;">' +
                         '<defs>' +
                           '<linearGradient id="qsWeekGrad" x1="0" y1="0" x2="0" y2="1">' +
                             '<stop offset="0%" stop-color="#10b981" stop-opacity="0.32"/>' +
@@ -6029,10 +6131,26 @@
                       '</svg>'
                     : '<div class="qs-empty">该时间范围内暂无额度采样点</div>') +
                 '</div>'
-              )) +
+              )))) +
             '</div>' +
             renderQuotaBreakdownCard(data, range, fmtDropPct) +
           '</div>';
+
+        if (!state._qsResizeObserved && typeof ResizeObserver !== 'undefined') {
+          state._qsResizeObserved = true;
+          let qsResizeRaf = 0;
+          const ro = new ResizeObserver(() => {
+            if (state.mainTab !== 'quota' || state.quotaStatsTopCollapsed || state.quotaStatsChartCollapsed || !state.quotaStatsData) return;
+            const nextW = Math.max(260, Math.round(container.clientWidth || 440) - 28);
+            if (Math.abs(nextW - (state._qsLastChartW || 0)) < 4) return;
+            if (qsResizeRaf) cancelAnimationFrame(qsResizeRaf);
+            qsResizeRaf = requestAnimationFrame(() => {
+              qsResizeRaf = 0;
+              renderQuotaStatsTab();
+            });
+          });
+          ro.observe(container);
+        }
 
         if (!state._qsWindowScrollBound) {
           state._qsWindowScrollBound = true;
@@ -7168,6 +7286,12 @@
           } else {
             state.quotaStatsBreakdownLimit = (Number(state.quotaStatsBreakdownLimit) || 14) + 7;
           }
+          renderQuotaStatsTab();
+          return;
+        }
+        if (action === 'qs-toggle-top') {
+          state.quotaStatsTopCollapsed = !state.quotaStatsTopCollapsed;
+          try { localStorage.setItem('neko_qs_top_collapsed', state.quotaStatsTopCollapsed ? '1' : '0'); } catch {}
           renderQuotaStatsTab();
           return;
         }
