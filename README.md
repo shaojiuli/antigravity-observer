@@ -17,6 +17,8 @@
 > 4. **Sidecar 一键修复补丁**：
 >    - 客户端更新覆盖 `app.asar` 后，在 Sidecar 顶部提供静默修复与可见终端兜底修复入口（写入 `repo_meta.json`，支持 `--delay-ms`、`--strip-hud`）。
 >
+> 除以上差异外，**其余所有功能、界面与底层逻辑均与原仓库保持一致，并会持续同步更新**。
+>
 > **额度统计面板预览：**
 > ![额度统计面板预览](https://raw.githubusercontent.com/shaojiuli/antigravity-observer/assets/pr-preview/personal-quota-stats-preview.png)
 
