@@ -1999,13 +1999,34 @@
       color: var(--foreground, #111827);
       white-space: nowrap;
     }
+    .qs-bd-col-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 0 3px;
+      border-bottom: 1px solid var(--border, rgba(148, 163, 184, 0.16));
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted-foreground, #64748b);
+      opacity: 0.85;
+    }
+    .qs-bd-col-head,
+    .qs-bd-nums {
+      display: grid;
+      grid-template-columns: 38px 40px 44px;
+      column-gap: 5px;
+      text-align: left;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .qs-bd-col-head > span {
+      cursor: help;
+    }
     .qs-bd-nums {
       font-size: 11px;
       color: var(--muted-foreground, #64748b);
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      white-space: nowrap;
     }
     .qs-bd-nums .v-rem { color: var(--foreground, #1e293b); font-weight: 600; }
     .qs-bd-nums .v-used { color: var(--qs-purple); font-weight: 600; }
@@ -5707,11 +5728,16 @@
           const remW = Math.max(0, Math.min(100, Number(it.endRem) || 0));
           const usedW = Math.max(0, Math.min(100 - remW, Number(it.usedWeek) || 0));
           const used5 = Number(it.used5h) || 0;
-          const numParts = [];
-          numParts.push('<span class="v-rem">剩 ' + remW + '%</span>');
-          if (usedW > 0) numParts.push('<span class="v-used">周 -' + fmtDropPct(usedW) + '</span>');
-          else numParts.push('<span>周 0%</span>');
-          if (used5 > 0) numParts.push('<span class="v-5h">5h -' + fmtDropPct(used5) + '</span>');
+          const fmt1 = (n) => Number(n || 0).toFixed(1) + '%';
+          const numParts = [
+            '<span class="v-rem">' + fmt1(remW) + '</span>',
+            usedW > 0
+              ? '<span class="v-used">-' + fmt1(usedW) + '</span>'
+              : '<span>0.0%</span>',
+            used5 > 0
+              ? '<span class="v-5h">-' + fmt1(used5) + '</span>'
+              : '<span class="v-5h">--</span>'
+          ];
 
           let paceTicksHtml = '';
           if (!paceTicksRendered && unit === 'day' && it.dateKey === todayDk && daySlicesHrs.length >= 2 && todayStartRem > 0) {
@@ -5736,7 +5762,7 @@
           return '<div class="' + rowCls + '" title="期初 ' + it.startRem + '% → 期末 ' + remW + '%（消耗 ' + usedW + '%）' + paceTipTxt + '">' +
             '<div class="qs-bd-row-top">' +
               leftHtml +
-              '<span class="qs-bd-nums">' + numParts.join(' · ') + '</span>' +
+              '<span class="qs-bd-nums">' + numParts.join('') + '</span>' +
             '</div>' +
             '<div class="qs-bd-track">' +
               '<div class="qs-bd-seg-rem" style="width:' + remW.toFixed(1) + '%;"></div>' +
@@ -5785,8 +5811,11 @@
           groupedBlocks.push(renderSingleRow(it));
         }
 
+        const colHeaderHtml = groupedBlocks.length > 0
+          ? '<div class="qs-bd-col-header"><span>' + (unit === 'week' ? '周期' : '日期') + '</span><span class="qs-bd-col-head"><span title="该' + (unit === 'week' ? '周期' : '天') + '结束时的周额度剩余">周剩余</span><span title="该' + (unit === 'week' ? '周期' : '天') + '累计消耗的周额度">周消耗</span><span title="该' + (unit === 'week' ? '周期' : '天') + '累计消耗的 5 小时额度（可超过 100%）">5h</span></span></div>'
+          : '';
         const rowsHtml = groupedBlocks.length > 0
-          ? groupedBlocks.join('')
+          ? (colHeaderHtml + groupedBlocks.join(''))
           : '<div class="qs-empty" style="padding:14px 0;">暂无明细记录</div>';
 
         let upcomingHtml = '';
