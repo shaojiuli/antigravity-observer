@@ -1,6 +1,28 @@
-# Gemini 猫娘观察台 · 反重力观察窗（Antigravity Observer v1.5.0）
+# Gemini 猫娘观察台 · 反重力观察窗（个人定制分支 · 基于 Antigravity Observer v1.5.0）
 
-> 专为 **Google Antigravity**（已实测适配 `2.35.2`）打造的应用内紧贴右下角 **Gemini 猫娘桌面挂件**与**上下文 / Token / 额度观察窗**（GitHub 仓库：`antigravity-observer`，插件 ID：`gemini-neko-cockpit`，兼容保留 `AG_ZH` 中文汉化补丁）。
+> [!NOTE]
+> ### 🙏 致谢与来源声明
+> 本分支基于原作者 **[yunjuanyunshu114-byte/antigravity-observer](https://github.com/yunjuanyunshu114-byte/antigravity-observer)**（`v1.5.0` / `82afe8e`）创建并独立维护。非常感谢原作者打造并持续维护这么好用、精致的开源项目！
+>
+> ### ✨ 本个人分支与原仓库的主要差异
+> 1. **新增「额度统计」完整面板**：
+>    - 阶梯式面积趋势图（周剩余绿色面积 + 5h 剩余折线）、可折叠趋势卡、周期内 / 24h / 1周 / 2周 / 30天 / 全部 / 自定义范围切换；
+>    - 自动记录并持久化历史额度变化，联动 [ResetGemini](https://resetgemini.com/) RSS 识别官方全员突发重置；
+>    - 按天 / 按周消耗明细卡片：支持同日重置合并行（重置前短标记条 + 进度条间竖向连接线）、按真实小时比例切分刻度线、`周X / 下周X` 相对星期与加粗预计重置时间、重置倒计时与第 4 天起用量预测；
+>    - 适配白天 / 黑夜双主题。
+> 2. **顶栏精简与侧边栏三栏布局**：
+>    - 移除顶栏右上角重复的圆圈额度弹窗入口，将 **「额度统计」** 移入侧边栏第三个独立 Tab：**`当前对话 | 历史记录 | 额度统计`**。
+> 3. **挂件设置新增「观察台页面」配置**：
+>    - 在挂件设置最底部可勾选显示哪些页面（`当前对话` / `历史记录` / `额度统计`，默认全选，至少保留 1 个），并可选择每次打开观察台默认显示的界面，实时同步至 Sidecar。
+> 4. **Sidecar 一键修复补丁**：
+>    - 客户端更新覆盖 `app.asar` 后，在 Sidecar 顶部提供静默修复与可见终端兜底修复入口（写入 `repo_meta.json`，支持 `--delay-ms`、`--strip-hud`）。
+>
+> **额度统计面板预览：**
+> ![额度统计面板预览](https://raw.githubusercontent.com/shaojiuli/antigravity-observer/assets/pr-preview/personal-quota-stats-preview.png)
+
+---
+
+> 原仓库说明：专为 **Google Antigravity**（已实测适配 `2.35.2`）打造的应用内紧贴右下角 **Gemini 猫娘桌面挂件**与**上下文 / Token / 额度观察窗**（GitHub 仓库：`antigravity-observer`，插件 ID：`gemini-neko-cockpit`，兼容保留 `AG_ZH` 中文汉化补丁）。
 
 [![version](https://img.shields.io/badge/version-v1.5.0-6366f1.svg)](https://github.com/yunjuanyunshu114-byte/antigravity-observer/releases)
 [![Antigravity](https://img.shields.io/badge/Antigravity-2.35.2-8b5cf6.svg)](https://github.com/yunjuanyunshu114-byte/antigravity-observer)
