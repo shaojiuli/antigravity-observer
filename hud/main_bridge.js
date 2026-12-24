@@ -14,6 +14,7 @@
 
     const PLUGIN_DIR = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'gemini-neko-cockpit');
     const PREFS_PATH = path.join(PLUGIN_DIR, 'hud_prefs.json');
+    const SIDECAR_MANIFEST_PATH = path.join(PLUGIN_DIR, 'sidecars', 'neko-cockpit', 'sidecar.json');
     const PROMPT_QUOTA_LOG_PATH = path.join(PLUGIN_DIR, 'prompt_quota_log.json');
     const CUSTOM_ASSETS_DIR = path.join(PLUGIN_DIR, 'assets', 'custom');
     const RUNTIME_PTR_PATH = path.join(PLUGIN_DIR, 'runtime_server.json');
@@ -54,6 +55,8 @@
       bubbleFontScale: 1,
       bubbleAutoHideSec: 8,
       bubbleStyle: 'bars',
+      openSidecarShortcut: 'off',
+      pinObserverToolbar: false,
       opacity: 1,
       soundEnabled: true,
       soundSet: 'boing',
@@ -175,6 +178,10 @@
         ? (bAuto <= 0 ? 0 : Math.max(3, Math.min(60, Math.round(bAuto))))
         : DEFAULT_PREFS.bubbleAutoHideSec;
       merged.bubbleStyle = merged.bubbleStyle === 'text' ? 'text' : 'bars';
+      merged.openSidecarShortcut = ['middle-click', 'both'].includes(merged.openSidecarShortcut)
+        ? 'middle-click'
+        : 'off';
+      merged.pinObserverToolbar = Boolean(merged.pinObserverToolbar);
       const op = Number(merged.opacity);
       merged.opacity = Number.isFinite(op) ? Math.max(0.35, Math.min(1, Math.round(op * 100) / 100)) : 1;
       merged.soundEnabled = merged.soundEnabled !== false;
@@ -208,6 +215,37 @@
       return normalized;
     }
 
+    function syncSidecarToolbarPin(enabled) {
+      try {
+        if (!fs.existsSync(SIDECAR_MANIFEST_PATH)) return false;
+        const raw = fs.readFileSync(SIDECAR_MANIFEST_PATH, 'utf8');
+        const manifest = JSON.parse(raw);
+        if (!manifest || !manifest.ui_config || !Array.isArray(manifest.ui_config.views) || !manifest.ui_config.views[0]) {
+          return false;
+        }
+        const view = manifest.ui_config.views[0];
+        const prevPinned = Boolean(view.show_in_toolbar);
+        const nextPinned = Boolean(enabled);
+        if (prevPinned === nextPinned) return false;
+        if (nextPinned) {
+          view.show_in_toolbar = true;
+        } else {
+          delete view.show_in_toolbar;
+        }
+        const tmp = `${SIDECAR_MANIFEST_PATH}.tmp.${process.pid}.${Date.now()}`;
+        fs.writeFileSync(tmp, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+        try {
+          fs.renameSync(tmp, SIDECAR_MANIFEST_PATH);
+        } catch {
+          fs.copyFileSync(tmp, SIDECAR_MANIFEST_PATH);
+          fs.rmSync(tmp, { force: true });
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
     function savePrefs(patch) {
       const current = loadPrefs();
       const nextRaw = { ...current, ...(patch && typeof patch === 'object' ? patch : {}), prefsVersion: 2 };
@@ -223,6 +261,9 @@
           fs.rmSync(tmp, { force: true });
         }
       } catch {}
+      if (patch && typeof patch === 'object' && Object.prototype.hasOwnProperty.call(patch, 'pinObserverToolbar')) {
+        syncSidecarToolbarPin(next.pinObserverToolbar);
+      }
       return next;
     }
 
