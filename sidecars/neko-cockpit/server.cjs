@@ -7691,6 +7691,30 @@ class AgyCockpitServer {
     };
   }
 
+  getObserverTabPrefs() {
+    const valid = ['current', 'history', 'quota'];
+    const fallback = { observerTabs: ['current', 'history', 'quota'], observerDefaultTab: 'current' };
+    try {
+      const pluginRoot = path.resolve(__dirname, '..', '..');
+      const fallbackRoot = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'gemini-neko-cockpit');
+      const prefsPath = path.join(fs.existsSync(pluginRoot) ? pluginRoot : fallbackRoot, 'hud_prefs.json');
+      if (!fs.existsSync(prefsPath)) return fallback;
+      const raw = JSON.parse(fs.readFileSync(prefsPath, 'utf8'));
+      const rawTabs = Array.isArray(raw && raw.observerTabs) ? raw.observerTabs : fallback.observerTabs;
+      const cleanTabs = [];
+      for (const t of rawTabs) {
+        if (valid.includes(t) && !cleanTabs.includes(t)) cleanTabs.push(t);
+      }
+      const observerTabs = cleanTabs.length > 0 ? cleanTabs : fallback.observerTabs;
+      const observerDefaultTab = observerTabs.includes(raw && raw.observerDefaultTab)
+        ? raw.observerDefaultTab
+        : observerTabs[0];
+      return { observerTabs, observerDefaultTab };
+    } catch {
+      return fallback;
+    }
+  }
+
   handleStatusRequest(query) {
     let workspaceUris = [];
     if (query.workspaceUris) {
@@ -8033,6 +8057,7 @@ class AgyCockpitServer {
         version: this.stateVersion,
         uiMtimeMs,
         traceEnabled: this.isTraceEnabled(),
+        observerPrefs: this.getObserverTabPrefs(),
         refreshMs: Number(this.lastRefreshDurationMs.toFixed(2))
       };
     }
@@ -8200,6 +8225,7 @@ class AgyCockpitServer {
       accountQuotas: this.getRememberedAccountQuotasList(),
       diagnostics: this.getDiagnosticsStatusPayload(query),
       pluginUpdate: this.getPluginUpdatePayload(),
+      observerPrefs: this.getObserverTabPrefs(),
       workspaces,
       archivedProjects,
       archivedConversations,

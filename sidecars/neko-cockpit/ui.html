@@ -138,43 +138,6 @@
       flex-shrink: 0;
     }
 
-    .quota-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      background: transparent;
-      color: var(--muted-foreground, #888888);
-      border: 1px solid transparent;
-      border-radius: 5px;
-      padding: 3px 6px;
-      font-size: 12px;
-      font-variant-numeric: tabular-nums;
-      cursor: pointer;
-      transition: color 0.12s, border-color 0.12s, background 0.12s;
-    }
-
-    .quota-pill:hover {
-      color: var(--foreground, #ededed);
-      border-color: var(--border, rgba(255, 255, 255, 0.09));
-      background: var(--secondary, rgba(255, 255, 255, 0.04));
-    }
-
-    .quota-ring {
-      width: 14px;
-      height: 14px;
-      flex-shrink: 0;
-      transform: rotate(-90deg);
-    }
-
-    .quota-ring circle {
-      fill: none;
-      stroke-width: 2.2;
-    }
-
-    .quota-ring .quota-ring-track {
-      stroke: var(--border, rgba(255, 255, 255, 0.14));
-    }
-
     .modal-card.quota-modal-card {
       max-width: 380px;
     }
@@ -1573,30 +1536,6 @@
       gap: 10px;
       padding-bottom: 12px;
     }
-    .qs-topbar-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      border: 1px solid var(--border, rgba(148, 163, 184, 0.28));
-      background: rgba(148, 163, 184, 0.10);
-      color: var(--foreground, #374151);
-      border-radius: 999px;
-      padding: 2px 8px;
-      font-size: 11px;
-      font-weight: 500;
-      cursor: pointer;
-      line-height: 1.4;
-      transition: all 0.14s ease;
-    }
-    .qs-topbar-btn:hover {
-      background: rgba(148, 163, 184, 0.20);
-    }
-    .qs-topbar-btn.is-active {
-      border-color: rgba(52, 211, 153, 0.45);
-      background: rgba(16, 185, 129, 0.16);
-      color: var(--qs-green);
-      font-weight: 600;
-    }
     .qs-card {
       background: var(--card, rgba(255, 255, 255, 0.04));
       border: 1px solid var(--border, rgba(148, 163, 184, 0.22));
@@ -2644,11 +2583,6 @@
           <span class="brand-ws" id="active-workspace-indicator"></span>
         </div>
         <div class="topbar-actions">
-          <button class="quota-pill" id="quota-pill" data-action="open-quota-modal" style="display:none;"></button>
-          <button type="button" class="qs-topbar-btn" id="btn-quota-stats" data-action="toggle-quota-tab" title="额度用量统计">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12.5h12"/><path d="M3 10.5 6.2 7l2.6 2.2L13 4.5"/></svg>
-            <span>额度统计</span>
-          </button>
           <button class="ghost-btn update-btn" id="btn-update" style="display:none;" title="检查更新">
             <span class="update-dot" id="update-dot" style="display:none;"></span>
             <span id="btn-update-label">刷新</span>
@@ -2669,6 +2603,7 @@
       <div class="neko-main-tabs" id="neko-main-tabs">
         <button type="button" class="neko-main-tab is-active" data-action="switch-main-tab" data-tab="current">当前对话</button>
         <button type="button" class="neko-main-tab" data-action="switch-main-tab" data-tab="history">历史记录</button>
+        <button type="button" class="neko-main-tab" data-action="switch-main-tab" data-tab="quota">额度统计</button>
       </div>
 
       <div id="pinned-container"></div>
@@ -2809,7 +2744,30 @@
         expandedSubagents: new Set(),
         expandedPromptKeys: new Set(),
         manuallyClosedDetails: new Set(),
-        mainTab: (function () { try { const v = localStorage.getItem('neko_main_tab'); return (v === 'history' || v === 'quota') ? v : 'current'; } catch { return 'current'; } })(),
+        observerTabs: (function () {
+          try {
+            const p = JSON.parse(localStorage.getItem('neko_observer_tabs') || 'null');
+            if (Array.isArray(p)) {
+              const valid = ['current', 'history', 'quota'];
+              const clean = p.filter((x) => valid.includes(x));
+              if (clean.length > 0) return clean;
+            }
+          } catch {}
+          return ['current', 'history', 'quota'];
+        })(),
+        observerDefaultTab: (function () {
+          try {
+            const v = localStorage.getItem('neko_observer_default_tab');
+            return (v === 'history' || v === 'quota') ? v : 'current';
+          } catch { return 'current'; }
+        })(),
+        observerDefaultApplied: false,
+        mainTab: (function () {
+          try {
+            const v = localStorage.getItem('neko_observer_default_tab') || localStorage.getItem('neko_main_tab');
+            return (v === 'history' || v === 'quota') ? v : 'current';
+          } catch { return 'current'; }
+        })(),
         quotaStatsRange: (function () {
           try {
             const v = localStorage.getItem('neko_qs_range');
@@ -2875,7 +2833,6 @@
       const btnUpdate = document.getElementById('btn-update');
       const updateDotEl = document.getElementById('update-dot');
       const btnUpdateLabelEl = document.getElementById('btn-update-label');
-      const quotaPillEl = document.getElementById('quota-pill');
       const modalBackdropEl = document.getElementById('modal-backdrop');
       const toastEl = document.getElementById('toast');
 
@@ -3084,46 +3041,6 @@
         if (match) return { group: match, pct: match.maxUsedPct, matched: true };
         const top = groups.reduce((a, b) => (b.maxUsedPct > a.maxUsedPct ? b : a));
         return { group: top, pct: top.maxUsedPct, matched: false };
-      }
-
-      function renderQuotaPill(pinnedCard) {
-        if (!quotaPillEl) return;
-        const active = resolveActiveQuota(pinnedCard);
-        if (!active) {
-          state.quotaActiveKey = '';
-          if (quotaPillEl.style.display !== 'none') {
-            quotaPillEl.style.display = 'none';
-            quotaPillEl.innerHTML = '';
-          }
-          return;
-        }
-        state.quotaActiveKey = active.matched ? active.group.key : '';
-        const color = getQuotaColor(active.pct);
-        const radius = 5.4;
-        const circumference = 2 * Math.PI * radius;
-        const filled = (Math.min(100, Math.max(0, active.pct)) / 100) * circumference;
-        const html =
-          '<svg class="quota-ring" viewBox="0 0 14 14" aria-hidden="true">' +
-            '<circle class="quota-ring-track" cx="7" cy="7" r="' + radius + '"></circle>' +
-            '<circle cx="7" cy="7" r="' + radius + '" stroke="' + color + '" stroke-linecap="round"' +
-              ' stroke-dasharray="' + filled.toFixed(2) + ' ' + circumference.toFixed(2) + '"></circle>' +
-          '</svg>' +
-          '<span>' + formatQuotaPct(active.pct) + '</span>';
-        if (quotaPillEl.innerHTML !== html) {
-          quotaPillEl.innerHTML = html;
-        }
-        const bucketSummary = active.group.buckets
-          .filter((b) => !b.disabled && b.usedPct !== null)
-          .map((b) => b.windowLabel + ' ' + formatQuotaPct(b.usedPct) + ' used')
-          .join(', ');
-        const title = (active.matched ? '' : 'Highest usage · ') + active.group.label + ': ' + bucketSummary + ' · click for all models';
-        if (quotaPillEl.title !== title) {
-          quotaPillEl.title = title;
-          quotaPillEl.setAttribute('aria-label', 'Model usage limits: ' + title);
-        }
-        if (quotaPillEl.style.display === 'none') {
-          quotaPillEl.style.display = '';
-        }
       }
 
       function formatQuotaReset(resetMs) {
@@ -5002,7 +4919,6 @@
         uiTraceSnapshot(effectiveScope);
         renderDiagnosticsSticky();
         renderPluginUpdateButton();
-        renderQuotaPill(pinnedCard);
         refreshQuotaModal();
         refreshContextBreakdownModalOnPoll();
 
@@ -5332,6 +5248,9 @@
             state.uiMtimeMs = data.uiMtimeMs;
           }
           state.traceEnabled = Boolean(data.traceEnabled);
+          if (data.observerPrefs) {
+            applyObserverPrefs(data.observerPrefs);
+          }
           if (data.unchanged && !force && !queryChanged && !urlSimulateDiag) return;
 
           state.version = data.version || state.version;
@@ -5431,8 +5350,51 @@
         renderAll();
       }
 
+      function applyObserverPrefs(prefs) {
+        if (!prefs || typeof prefs !== 'object') return;
+        const valid = ['current', 'history', 'quota'];
+        const rawTabs = Array.isArray(prefs.observerTabs) ? prefs.observerTabs : valid;
+        const cleanTabs = [];
+        for (const t of rawTabs) {
+          if (valid.includes(t) && !cleanTabs.includes(t)) cleanTabs.push(t);
+        }
+        const nextTabs = cleanTabs.length > 0 ? cleanTabs : valid.slice();
+        const nextDefault = nextTabs.includes(prefs.observerDefaultTab) ? prefs.observerDefaultTab : nextTabs[0];
+        const tabsChanged = JSON.stringify(state.observerTabs) !== JSON.stringify(nextTabs);
+        const defChanged = state.observerDefaultTab !== nextDefault;
+        state.observerTabs = nextTabs;
+        state.observerDefaultTab = nextDefault;
+        if (tabsChanged) {
+          try { localStorage.setItem('neko_observer_tabs', JSON.stringify(nextTabs)); } catch {}
+        }
+        if (defChanged) {
+          try { localStorage.setItem('neko_observer_default_tab', nextDefault); } catch {}
+        }
+        let needLayout = tabsChanged || defChanged;
+        if (!state.observerDefaultApplied) {
+          state.observerDefaultApplied = true;
+          state.mainTab = nextDefault;
+          needLayout = true;
+        } else if (!nextTabs.includes(state.mainTab)) {
+          state.mainTab = nextDefault;
+          needLayout = true;
+        }
+        if (needLayout) applyMainTabLayout();
+      }
+
       function applyMainTabLayout() {
-        const tab = state.mainTab === 'history' ? 'history' : (state.mainTab === 'quota' ? 'quota' : 'current');
+        const enabled = Array.isArray(state.observerTabs) && state.observerTabs.length > 0
+          ? state.observerTabs
+          : ['current', 'history', 'quota'];
+        let tab = (state.mainTab === 'history' || state.mainTab === 'quota') ? state.mainTab : 'current';
+        if (!enabled.includes(tab)) {
+          tab = enabled.includes(state.observerDefaultTab) ? state.observerDefaultTab : enabled[0];
+          state.mainTab = tab;
+        }
+        const tabsWrap = document.getElementById('neko-main-tabs');
+        if (tabsWrap) {
+          tabsWrap.style.display = enabled.length > 1 ? '' : 'none';
+        }
         const pinnedEl = document.getElementById('pinned-container');
         const historyEl = document.getElementById('history-tab-container');
         const quotaEl = document.getElementById('quota-tab-container');
@@ -5442,10 +5404,10 @@
         if (quotaEl) quotaEl.style.display = tab === 'quota' ? '' : 'none';
         if (otherEl) otherEl.style.display = tab === 'current' ? '' : 'none';
         for (const btn of document.querySelectorAll('#neko-main-tabs .neko-main-tab')) {
-          btn.classList.toggle('is-active', btn.getAttribute('data-tab') === tab);
+          const btnTab = btn.getAttribute('data-tab');
+          btn.style.display = enabled.includes(btnTab) ? '' : 'none';
+          btn.classList.toggle('is-active', btnTab === tab);
         }
-        const qsTopBtn = document.getElementById('btn-quota-stats');
-        if (qsTopBtn) qsTopBtn.classList.toggle('is-active', tab === 'quota');
         if (tab === 'quota') {
           if (!state.quotaStatsData && !state.quotaStatsLoading) {
             void fetchQuotaStats(false);

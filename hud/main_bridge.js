@@ -61,6 +61,8 @@
       bubbleStyle: 'text',
       openSidecarShortcut: 'off',
       pinObserverToolbar: false,
+      observerTabs: ['current', 'history', 'quota'],
+      observerDefaultTab: 'current',
       opacity: 1,
       soundEnabled: true,
       soundSet: 'boing',
@@ -227,6 +229,16 @@
         ? 'middle-click'
         : 'off';
       merged.pinObserverToolbar = Boolean(merged.pinObserverToolbar);
+      const VALID_OBSERVER_TABS = ['current', 'history', 'quota'];
+      const rawTabs = Array.isArray(merged.observerTabs) ? merged.observerTabs : DEFAULT_PREFS.observerTabs;
+      const cleanTabs = [];
+      for (const t of rawTabs) {
+        if (VALID_OBSERVER_TABS.includes(t) && !cleanTabs.includes(t)) cleanTabs.push(t);
+      }
+      merged.observerTabs = cleanTabs.length > 0 ? cleanTabs : ['current', 'history', 'quota'];
+      merged.observerDefaultTab = merged.observerTabs.includes(merged.observerDefaultTab)
+        ? merged.observerDefaultTab
+        : merged.observerTabs[0];
       const op = Number(merged.opacity);
       merged.opacity = Number.isFinite(op) ? Math.max(0.35, Math.min(1, Math.round(op * 100) / 100)) : 1;
       merged.soundEnabled = merged.soundEnabled !== false;
