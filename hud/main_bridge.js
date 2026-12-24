@@ -17,14 +17,18 @@
     const SIDECAR_MANIFEST_PATH = path.join(PLUGIN_DIR, 'sidecars', 'neko-cockpit', 'sidecar.json');
     const PROMPT_QUOTA_LOG_PATH = path.join(PLUGIN_DIR, 'prompt_quota_log.json');
     const CUSTOM_ASSETS_DIR = path.join(PLUGIN_DIR, 'assets', 'custom');
+    const CUSTOM_SOUNDS_DIR = path.join(PLUGIN_DIR, 'assets', 'custom_sounds');
     const RUNTIME_PTR_PATH = path.join(PLUGIN_DIR, 'runtime_server.json');
     const DAILY_CACHE_PATH = path.join(PLUGIN_DIR, 'daily_tokens_cache.json');
+    const ACCOUNT_QUOTAS_PATH = path.join(PLUGIN_DIR, 'account_quotas.json');
+    const MAX_REMEMBERED_ACCOUNTS = 4;
     const DAEMON_DIR = path.join(os.homedir(), '.gemini', 'antigravity', 'daemon');
     const BRAIN_DIR = path.join(os.homedir(), '.gemini', 'antigravity', 'brain');
     const PROJECTS_DIR = path.join(os.homedir(), '.gemini', 'config', 'projects');
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const SENDER_UUID_RE = /\bsender=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![/a-z0-9_-])/i;
     const FRAME_KEYS = ['idle', 'eat', 'grin', 'xd', 'wait'];
+    const CUSTOM_SOUND_SLOTS = ['press', 'release', 'complete', 'review'];
     const BUILTIN_SKINS = ['purple', 'heterochromia'];
     const BUNDLED_ASSETS_DIR = (() => {
       try {
@@ -54,7 +58,7 @@
       bubbleScale: 1,
       bubbleFontScale: 1,
       bubbleAutoHideSec: 8,
-      bubbleStyle: 'bars',
+      bubbleStyle: 'text',
       openSidecarShortcut: 'off',
       pinObserverToolbar: false,
       opacity: 1,
@@ -62,6 +66,21 @@
       soundSet: 'boing',
       volume: 0.78,
       customAudioPath: '',
+      customSounds: {
+        press: '',
+        release: '',
+        complete: '',
+        review: ''
+      },
+      customSoundNames: {
+        press: '',
+        release: '',
+        complete: '',
+        review: ''
+      },
+      avoidSidePane: true,
+      avoidScrollbar: false,
+      scrollbarMargin: 16,
       completionEasterEgg: true,
       completionSound: false,
       turnCostBubble: true,
@@ -155,6 +174,32 @@
       return out;
     }
 
+    function normalizeCustomSounds(raw, legacyPath) {
+      const out = { press: '', release: '', complete: '', review: '' };
+      if (raw && typeof raw === 'object') {
+        for (const k of CUSTOM_SOUND_SLOTS) {
+          out[k] = typeof raw[k] === 'string' ? raw[k].trim() : '';
+        }
+      }
+      if (!out.release && typeof legacyPath === 'string' && legacyPath.trim()) {
+        out.release = legacyPath.trim();
+      }
+      return out;
+    }
+
+    function normalizeCustomSoundNames(raw, sounds) {
+      const out = { press: '', release: '', complete: '', review: '' };
+      for (const k of CUSTOM_SOUND_SLOTS) {
+        if (!sounds || !sounds[k]) {
+          out[k] = '';
+          continue;
+        }
+        const nm = raw && typeof raw === 'object' && typeof raw[k] === 'string' ? raw[k].trim().slice(0, 120) : '';
+        out[k] = nm;
+      }
+      return out;
+    }
+
     function normalizePrefs(raw) {
       const rawVer = raw && typeof raw === 'object' ? raw.prefsVersion : 2;
       const merged = { ...DEFAULT_PREFS, ...(raw && typeof raw === 'object' ? raw : {}) };
@@ -177,7 +222,7 @@
       merged.bubbleAutoHideSec = Number.isFinite(bAuto)
         ? (bAuto <= 0 ? 0 : Math.max(3, Math.min(60, Math.round(bAuto))))
         : DEFAULT_PREFS.bubbleAutoHideSec;
-      merged.bubbleStyle = merged.bubbleStyle === 'text' ? 'text' : 'bars';
+      merged.bubbleStyle = merged.bubbleStyle === 'bars' ? 'bars' : 'text';
       merged.openSidecarShortcut = ['middle-click', 'both'].includes(merged.openSidecarShortcut)
         ? 'middle-click'
         : 'off';
@@ -189,6 +234,15 @@
       const vol = Number(merged.volume);
       merged.volume = Number.isFinite(vol) ? Math.max(0, Math.min(1, Math.round(vol * 100) / 100)) : DEFAULT_PREFS.volume;
       merged.customAudioPath = typeof merged.customAudioPath === 'string' ? merged.customAudioPath.trim() : '';
+      merged.customSounds = normalizeCustomSounds(merged.customSounds, merged.customAudioPath);
+      merged.customSoundNames = normalizeCustomSoundNames(merged.customSoundNames, merged.customSounds);
+      merged.customAudioPath = merged.customSounds.release || '';
+      merged.avoidSidePane = merged.avoidSidePane !== false;
+      merged.avoidScrollbar = Boolean(merged.avoidScrollbar);
+      const sm = Number(merged.scrollbarMargin);
+      merged.scrollbarMargin = Number.isFinite(sm)
+        ? Math.max(6, Math.min(48, Math.round(sm)))
+        : DEFAULT_PREFS.scrollbarMargin;
       merged.completionEasterEgg = merged.completionEasterEgg !== false;
       merged.completionSound = Boolean(merged.completionSound);
       merged.turnCostBubble = merged.turnCostBubble !== false;
@@ -419,22 +473,27 @@
         }
       }
 
-      let customAudio = null;
-      if (prefs && prefs.customAudioPath) {
-        const ext = path.extname(prefs.customAudioPath).toLowerCase();
+      const customSounds = { press: null, release: null, complete: null, review: null };
+      for (const slot of CUSTOM_SOUND_SLOTS) {
+        const fp = prefs && prefs.customSounds && prefs.customSounds[slot]
+          ? prefs.customSounds[slot]
+          : (slot === 'release' && prefs ? prefs.customAudioPath : '');
+        if (!fp) continue;
+        const ext = path.extname(fp).toLowerCase();
         const mime = AUDIO_MIME_MAP[ext] || '';
-        const b64 = mime ? readBase64Asset(prefs.customAudioPath, 8 * 1024 * 1024) : '';
+        const b64 = mime ? readBase64Asset(fp, 8 * 1024 * 1024) : '';
         if (b64) {
-          customAudio = {
-            path: prefs.customAudioPath,
-            name: path.basename(prefs.customAudioPath),
+          customSounds[slot] = {
+            path: fp,
+            name: (prefs && prefs.customSoundNames && prefs.customSoundNames[slot]) || path.basename(fp),
             mime,
             b64
           };
         }
       }
+      const customAudio = customSounds.release || customSounds.press || null;
 
-      return { frames, defaultFrames, builtinSkins, sounds, customAudio };
+      return { frames, defaultFrames, builtinSkins, sounds, customAudio, customSounds };
     }
 
     function isPidAlive(pid) {
@@ -982,6 +1041,74 @@
       };
     }
 
+    function scaleTokenBreakdown(rawBreakdown, realInputTokens, realTotalTokens) {
+      if (!rawBreakdown || !Array.isArray(rawBreakdown.groups) || rawBreakdown.groups.length === 0) {
+        return rawBreakdown || null;
+      }
+      const estSum = rawBreakdown.groups.reduce((acc, g) => acc + (Number(g && g.numTokens) || 0), 0);
+      const estTotal = (Number(rawBreakdown.totalTokens) > 0 ? Number(rawBreakdown.totalTokens) : estSum) || 0;
+      const targetTotal = Number(realTotalTokens) > 0 ? Math.round(Number(realTotalTokens)) : 0;
+      const targetInput = Number(realInputTokens) > 0 ? Math.round(Number(realInputTokens)) : targetTotal;
+      if (!(targetTotal > 0) || !(estTotal > 0)) {
+        return rawBreakdown;
+      }
+
+      const chatIdx = rawBreakdown.groups.findIndex((g) => (
+        g && (g.type === 'TOKEN_TYPE_CHAT_MESSAGES' || /^chat\s*messages?$/i.test(String(g.name || '').trim()))
+      ));
+
+      let scaledGroups;
+      if (chatIdx >= 0) {
+        let nonChatScale = targetInput / estTotal;
+        const rawNonChat = rawBreakdown.groups.map((g, idx) => (
+          idx === chatIdx ? 0 : Math.max(0, Number(g && g.numTokens) || 0)
+        ));
+        let scaledNonChat = rawNonChat.map((n, idx) => (idx === chatIdx ? 0 : Math.round(n * nonChatScale)));
+        let nonChatSum = scaledNonChat.reduce((acc, n) => acc + n, 0);
+        if (nonChatSum > targetTotal && nonChatSum > 0) {
+          nonChatScale *= targetTotal / nonChatSum;
+          scaledNonChat = rawNonChat.map((n, idx) => (idx === chatIdx ? 0 : Math.round(n * nonChatScale)));
+          nonChatSum = scaledNonChat.reduce((acc, n) => acc + n, 0);
+        }
+        const chatTokens = Math.max(0, targetTotal - nonChatSum);
+        scaledGroups = rawBreakdown.groups.map((g, idx) => {
+          const rawChildren = Array.isArray(g && g.children) ? g.children : [];
+          if (idx === chatIdx) {
+            const rawChatNum = Number(g && g.numTokens) || 0;
+            const chatChildScale = rawChatNum > 0 ? (chatTokens / rawChatNum) : 0;
+            return {
+              ...g,
+              numTokens: chatTokens,
+              children: rawChildren.map((c) => ({ ...c, numTokens: Math.round((Number(c && c.numTokens) || 0) * chatChildScale) }))
+            };
+          }
+          return {
+            ...g,
+            numTokens: scaledNonChat[idx],
+            children: rawChildren.map((c) => ({ ...c, numTokens: Math.round((Number(c && c.numTokens) || 0) * nonChatScale) }))
+          };
+        });
+      } else {
+        const allScale = targetTotal / estTotal;
+        scaledGroups = rawBreakdown.groups.map((g) => {
+          const rawChildren = Array.isArray(g && g.children) ? g.children : [];
+          return {
+            ...g,
+            numTokens: Math.round((Number(g && g.numTokens) || 0) * allScale),
+            children: rawChildren.map((c) => ({ ...c, numTokens: Math.round((Number(c && c.numTokens) || 0) * allScale) }))
+          };
+        });
+      }
+
+      return {
+        ...rawBreakdown,
+        totalTokens: targetTotal,
+        estimatedTotalTokens: estTotal,
+        scaled: true,
+        groups: scaledGroups
+      };
+    }
+
     function parseFallbackTranscript(convId) {
       const out = {
         id: convId,
@@ -991,9 +1118,18 @@
         cacheReadTokens: 0,
         outputTokens: 0,
         totalTokens: 0,
+        activeInputTokens: 0,
+        activeCacheReadTokens: 0,
+        lastStepInputTokens: 0,
+        lastStepCacheReadTokens: 0,
+        afterCheckpointHasPlanner: false,
         contextTokens: 0,
+        contextInputTokens: 0,
         compactions: 0,
         cacheHitPct: null,
+        activeCacheHitPct: null,
+        latestCacheHitPct: null,
+        cumulativeCacheHitPct: null,
         tokPerSec: 0,
         isThinking: false
       };
@@ -1003,44 +1139,112 @@
         const st = fs.statSync(tp);
         const raw = fs.readFileSync(tp, 'utf8');
         const lines = raw.split('\n');
-        let lastStepType = '';
-        let lastStepStatus = '';
-        let lastHasTools = false;
-        let lastPlannerCreatedMs = 0;
-        let lastOut = 0;
+        const stepsByIdx = new Map();
+        const unindexedSteps = [];
         for (const ln of lines) {
           const s = ln.trim();
           if (!s) continue;
           try {
             const obj = JSON.parse(s);
-            if (typeof obj.step_index === 'number' && obj.step_index + 1 > out.steps) {
-              out.steps = obj.step_index + 1;
-            }
-            const t = obj.type || '';
-            lastStepType = t;
-            lastStepStatus = obj.status || '';
-            lastHasTools = Array.isArray(obj.tool_calls) && obj.tool_calls.length > 0;
-            if (t === 'USER_INPUT') out.rounds += 1;
-            else if (t === 'CHECKPOINT') out.compactions += 1;
-            else if (t === 'PLANNER_RESPONSE') {
-              const i = Number(obj.input_tokens) || 0;
-              const c = Number(obj.cache_read_tokens) || 0;
-              const o = Number(obj.output_tokens) || 0;
-              out.inputTokens += i;
-              out.cacheReadTokens += c;
-              out.outputTokens += o;
-              if (i + c > 0) out.contextTokens = i + c;
-              if (obj.created_at) {
-                const ms = Date.parse(obj.created_at);
-                if (ms > 0) lastPlannerCreatedMs = ms;
+            if (!obj || typeof obj !== 'object') continue;
+            if (typeof obj.step_index === 'number') {
+              const prev = stepsByIdx.get(obj.step_index);
+              if (prev) {
+                stepsByIdx.set(obj.step_index, {
+                  ...prev,
+                  ...obj,
+                  content: (typeof obj.content === 'string' && obj.content.length > 0) ? obj.content : (prev.content || ''),
+                  tool_calls: (Array.isArray(obj.tool_calls) && obj.tool_calls.length > 0) ? obj.tool_calls : (prev.tool_calls || []),
+                  input_tokens: (Number(obj.input_tokens) > 0) ? Number(obj.input_tokens) : (Number(prev.input_tokens) || 0),
+                  cache_read_tokens: (Number(obj.cache_read_tokens) > 0) ? Number(obj.cache_read_tokens) : (Number(prev.cache_read_tokens) || 0),
+                  output_tokens: (Number(obj.output_tokens) > 0) ? Number(obj.output_tokens) : (Number(prev.output_tokens) || 0)
+                });
+              } else {
+                stepsByIdx.set(obj.step_index, obj);
               }
-              if (o > 0) lastOut = o;
+            } else {
+              unindexedSteps.push(obj);
             }
           } catch {}
         }
+        const steps = [
+          ...[...stepsByIdx.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1]),
+          ...unindexedSteps
+        ];
+        let lastCheckpointIdx = -1;
+        for (let idx = 0; idx < steps.length; idx++) {
+          if (steps[idx].type === 'CHECKPOINT') lastCheckpointIdx = idx;
+        }
+        let lastStepType = '';
+        let lastStepStatus = '';
+        let lastHasTools = false;
+        let baseContextTokens = 0;
+        let firstPrompt = '';
+        for (let idx = 0; idx < steps.length; idx++) {
+          const obj = steps[idx];
+          const isActive = idx > lastCheckpointIdx;
+          const stepIdx = typeof obj.step_index === 'number' ? obj.step_index : -1;
+          if (stepIdx >= 0 && stepIdx + 1 > out.steps) out.steps = stepIdx + 1;
+          const t = obj.type || '';
+          lastStepType = t;
+          lastStepStatus = obj.status || '';
+          lastHasTools = Array.isArray(obj.tool_calls) && obj.tool_calls.length > 0;
+          if (t === 'USER_INPUT') {
+            out.rounds += 1;
+            if (!firstPrompt && typeof obj.content === 'string' && obj.content.trim()) {
+              firstPrompt = obj.content.trim();
+            }
+          } else if (t === 'CHECKPOINT') {
+            out.compactions += 1;
+            const content = typeof obj.content === 'string' ? obj.content : '';
+            const truncMatch = /<truncated\s+(\d+)\s+bytes>/i.exec(content);
+            const extraBytes = truncMatch ? (parseInt(truncMatch[1], 10) || 0) : 0;
+            const summaryTokens = Math.max(500, Math.round((content.length + extraBytes) / 4));
+            const baseTok = baseContextTokens > 0 ? baseContextTokens : 21000;
+            const estimatedPostCompact = baseTok + summaryTokens;
+            out.contextTokens = out.contextTokens > 0
+              ? Math.min(out.contextTokens, estimatedPostCompact)
+              : estimatedPostCompact;
+            out.contextInputTokens = out.contextTokens;
+          } else if (t === 'PLANNER_RESPONSE') {
+            const i = Number(obj.input_tokens) > 0 ? Number(obj.input_tokens) : 0;
+            const c = Number(obj.cache_read_tokens) > 0 ? Number(obj.cache_read_tokens) : 0;
+            const o = Number(obj.output_tokens) > 0 ? Number(obj.output_tokens) : 0;
+            out.inputTokens += i;
+            out.cacheReadTokens += c;
+            out.outputTokens += o;
+            const inTot = i + c;
+            const ctxTot = inTot + o;
+            if (isActive) {
+              out.activeInputTokens += i;
+              out.activeCacheReadTokens += c;
+            }
+            if (ctxTot > 0) {
+              if (!baseContextTokens && inTot > 0) {
+                const firstPromptTok = firstPrompt ? Math.round(firstPrompt.length / 4) : 0;
+                baseContextTokens = Math.max(4000, inTot - firstPromptTok);
+              }
+              if (isActive) {
+                out.contextInputTokens = inTot;
+                out.contextTokens = ctxTot;
+                out.lastStepInputTokens = i;
+                out.lastStepCacheReadTokens = c;
+                if (inTot > 0) out.afterCheckpointHasPlanner = true;
+              }
+            }
+          }
+        }
         out.totalTokens = out.inputTokens + out.cacheReadTokens + out.outputTokens;
-        const denom = out.inputTokens + out.cacheReadTokens;
-        out.cacheHitPct = denom > 0 ? Math.min(100, Math.round((out.cacheReadTokens / denom) * 1000) / 10) : null;
+        const calcHit = (inT, cT) => {
+          const d = inT + cT;
+          return d > 0 ? Math.min(100, Math.round((cT / d) * 1000) / 10) : null;
+        };
+        out.cumulativeCacheHitPct = calcHit(out.inputTokens, out.cacheReadTokens);
+        out.activeCacheHitPct = calcHit(out.activeInputTokens, out.activeCacheReadTokens);
+        out.latestCacheHitPct = calcHit(out.lastStepInputTokens, out.lastStepCacheReadTokens);
+        out.cacheHitPct = out.activeCacheHitPct !== null
+          ? out.activeCacheHitPct
+          : (out.latestCacheHitPct !== null ? out.latestCacheHitPct : out.cumulativeCacheHitPct);
         if (out.rounds === 0 && out.steps > 0) out.rounds = 1;
         out.isThinking =
           Date.now() - st.mtimeMs < 180000 &&
@@ -1053,7 +1257,87 @@
     }
 
     let fallbackQuotaCache = { data: null, fetchedAt: 0 };
-    let fallbackPlanCache = { data: null, fetchedAt: 0 };
+    let fallbackPlanCache = { data: null, fetchedAt: 0, lastOkAt: 0 };
+    let fallbackLastQuotaSig = '';
+
+    function readAccountQuotasMap() {
+      try {
+        if (!fs.existsSync(ACCOUNT_QUOTAS_PATH)) return {};
+        const raw = JSON.parse(fs.readFileSync(ACCOUNT_QUOTAS_PATH, 'utf8'));
+        if (raw && raw.version === 1 && raw.accounts && typeof raw.accounts === 'object' && !Array.isArray(raw.accounts)) {
+          return raw.accounts;
+        }
+      } catch {}
+      return {};
+    }
+
+    function writeAccountQuotasMap(map) {
+      try {
+        fs.mkdirSync(path.dirname(ACCOUNT_QUOTAS_PATH), { recursive: true });
+        const tmp = `${ACCOUNT_QUOTAS_PATH}.${process.pid}.${Date.now()}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify({ version: 1, accounts: map || {} }, null, 2), 'utf8');
+        fs.renameSync(tmp, ACCOUNT_QUOTAS_PATH);
+      } catch {}
+    }
+
+    function listAccountQuotas() {
+      return Object.values(readAccountQuotasMap())
+        .filter((a) => a && typeof a.email === 'string' && a.email.trim())
+        .sort((a, b) => (Number(b.updatedAtMs) || 0) - (Number(a.updatedAtMs) || 0))
+        .slice(0, MAX_REMEMBERED_ACCOUNTS);
+    }
+
+    function computeFallbackQuotaSig(quota) {
+      const groups = Array.isArray(quota && quota.groups) ? quota.groups : [];
+      if (groups.length === 0) return '';
+      return groups.map((g) => {
+        const bStr = (Array.isArray(g && g.buckets) ? g.buckets : [])
+          .map((b) => `${b.windowKind || b.windowLabel || ''}:${typeof b.remainingPct === 'number' ? b.remainingPct : ''}:${Number(b.resetMs || b.resetAtMs) || 0}`)
+          .join(',');
+        return `${g.key || ''}|${g.label || ''}|${bStr}`;
+      }).join(';');
+    }
+
+    function recordAccountQuotaSnapshot(planInfo, quota) {
+      const email = String((planInfo && planInfo.email) || '').trim().toLowerCase();
+      if (!email || !quota || !Array.isArray(quota.groups) || quota.groups.length === 0) return;
+      const map = { ...readAccountQuotasMap() };
+      map[email] = {
+        email,
+        userName: String((planInfo && planInfo.userName) || '').trim(),
+        planName: String((planInfo && planInfo.planName) || '').trim(),
+        updatedAtMs: Date.now(),
+        groups: quota.groups.map((g) => ({
+          key: String((g && g.key) || ''),
+          label: String((g && g.label) || 'Quota'),
+          buckets: (Array.isArray(g && g.buckets) ? g.buckets : []).map((b) => ({
+            windowKind: String((b && b.windowKind) || ''),
+            windowLabel: String((b && b.windowLabel) || ''),
+            remainingPct: typeof b.remainingPct === 'number' ? b.remainingPct : null,
+            usedPct: typeof b.usedPct === 'number' ? b.usedPct : null,
+            resetMs: Number(b.resetMs || b.resetAtMs) || 0
+          }))
+        }))
+      };
+      const sorted = Object.values(map)
+        .filter((a) => a && typeof a.email === 'string' && a.email.trim())
+        .sort((a, b) => (Number(b.updatedAtMs) || 0) - (Number(a.updatedAtMs) || 0))
+        .slice(0, MAX_REMEMBERED_ACCOUNTS);
+      const pruned = {};
+      for (const item of sorted) pruned[item.email] = item;
+      writeAccountQuotasMap(pruned);
+    }
+
+    function forgetAccountQuotaLocal(email) {
+      const key = String(email || '').trim().toLowerCase();
+      if (!key) return listAccountQuotas();
+      const map = { ...readAccountQuotasMap() };
+      if (Object.prototype.hasOwnProperty.call(map, key)) {
+        delete map[key];
+        writeAccountQuotasMap(map);
+      }
+      return listAccountQuotas();
+    }
     let fallbackModelMapCache = { map: new Map(), fetchedAt: 0 };
     const fallbackMetaCache = new Map();
 
@@ -1308,7 +1592,15 @@
         }
       }
 
-      if (forceRefresh || now - fallbackPlanCache.fetchedAt > 120000 || !fallbackPlanCache.data) {
+      const nextQuotaSig = computeFallbackQuotaSig(fallbackQuotaCache.data);
+      const quotaSigChanged = Boolean(nextQuotaSig && nextQuotaSig !== fallbackLastQuotaSig);
+      const needPlanRefresh = Boolean(
+        forceRefresh ||
+        quotaSigChanged ||
+        !(fallbackPlanCache.data && fallbackPlanCache.data.email) ||
+        now - (fallbackPlanCache.lastOkAt || 0) > 10000
+      );
+      if (needPlanRefresh || now - fallbackPlanCache.fetchedAt > 120000 || !fallbackPlanCache.data) {
         const usRes = await callLsFallback('GetUserStatus', { metadata: { ideName: 'antigravity', extensionName: 'antigravity', locale: 'en' } });
         const us = usRes && usRes.userStatus;
         if (us) {
@@ -1318,9 +1610,19 @@
               email: us.email || '',
               userName: us.name || ''
             },
-            fetchedAt: now
+            fetchedAt: now,
+            lastOkAt: us.email ? now : (fallbackPlanCache.lastOkAt || 0)
           };
         }
+      }
+      if (
+        fallbackQuotaCache.data &&
+        fallbackPlanCache.data &&
+        fallbackPlanCache.data.email &&
+        now - (fallbackPlanCache.lastOkAt || 0) <= 15000
+      ) {
+        recordAccountQuotaSnapshot(fallbackPlanCache.data, fallbackQuotaCache.data);
+        fallbackLastQuotaSig = nextQuotaSig;
       }
 
       let conv = null;
@@ -1346,6 +1648,22 @@
           const list = gmRes && Array.isArray(gmRes.generatorMetadata) ? gmRes.generatorMetadata : [];
           let maxContextTokens = 0;
           let estimatedTokensUsed = 0;
+          let latestUsageInputTokens = 0;
+          let latestUsageContextTokens = 0;
+          let latestUsageCacheRead = 0;
+          let latestUsageCacheDenom = 0;
+          let recentCacheReadSum = 0;
+          let recentCacheDenomSum = 0;
+          let recentUsageCount = 0;
+          let latestModelKey = '';
+          let lastStepTokPerSec = 0;
+          let lastStepStreamMs = 0;
+          let lastStepOutTok = 0;
+          let lastStepTtftMs = 0;
+          let lastStepEffectiveTokPerSec = 0;
+          let sameModelOutSum = 0;
+          let sameModelStreamMsSum = 0;
+          let chatModelsSeen = 0;
           let modelLabel = '';
           let ttftMs = 0;
           const speedSamples = [];
@@ -1355,9 +1673,10 @@
             const item = list[i];
             const cm = item && item.chatModel;
             if (!cm) continue;
+            chatModelsSeen++;
+            const mEnum = (item.plannerConfig && item.plannerConfig.requestedModel && (item.plannerConfig.requestedModel.model || item.plannerConfig.requestedModel.alias)) || cm.model || '';
+            const rawLbl = cm.modelDisplayName || (item.plannerConfig && item.plannerConfig.modelName) || cm.responseModel || '';
             if (!modelLabel) {
-              const mEnum = (item.plannerConfig && item.plannerConfig.requestedModel && (item.plannerConfig.requestedModel.model || item.plannerConfig.requestedModel.alias)) || cm.model || '';
-              const rawLbl = cm.modelDisplayName || (item.plannerConfig && item.plannerConfig.modelName) || cm.responseModel || '';
               modelLabel = (mEnum && modelMap.get(String(mEnum))) || (rawLbl && modelMap.get(String(rawLbl).toLowerCase())) || rawLbl || mEnum || '';
             }
             const cwm = cm.chatStartMetadata && cm.chatStartMetadata.contextWindowMetadata;
@@ -1379,19 +1698,62 @@
               }
             }
             const sm = parseDurationMs(cm.streamingDuration);
+            const curTtft = parseDurationMs(cm.timeToFirstToken);
+            if (!ttftMs && curTtft > 0) ttftMs = curTtft;
             const usage = cm.usage || {};
+            const uIn = Number(usage.inputTokens) || 0;
+            const uCacheRead = Number(usage.cacheReadTokens) || 0;
+            const uCacheWrite = Number(usage.cacheWriteTokens) || 0;
             const respOut = Number(usage.responseOutputTokens) || 0;
             const thinkOut = Number(usage.thinkingOutputTokens) || 0;
-            const ot = respOut > 0 ? respOut : (thinkOut === 0 ? (Number(usage.outputTokens) || 0) : 0);
-            if (sm > 0 && ot > 0) {
-              const spd = Math.round((ot / (sm / 1000)) * 10) / 10;
-              if (spd > 0 && spd <= 600) {
-                if (sm >= 800 && speedSamples.length < 5) speedSamples.push(spd);
-                else if (sm >= 450 && fallbackSamples.length < 3) fallbackSamples.push(spd);
+            const rawOut = Number(usage.outputTokens) || 0;
+            const totalOut = Math.max(rawOut, respOut + thinkOut);
+            const uPromptIn = uIn + uCacheRead + uCacheWrite;
+            const uCtxTot = uPromptIn + totalOut;
+            const itemModelKey = String(cm.model || mEnum || rawLbl || '');
+
+            if (uPromptIn > 0 && (cwm || uPromptIn >= 1000)) {
+              if (!latestUsageContextTokens) {
+                latestUsageInputTokens = uPromptIn;
+                latestUsageContextTokens = uCtxTot;
+                latestUsageCacheRead = uCacheRead;
+                latestUsageCacheDenom = uPromptIn;
+              }
+              if (recentUsageCount < 10) {
+                recentCacheReadSum += uCacheRead;
+                recentCacheDenomSum += uPromptIn;
+                recentUsageCount++;
               }
             }
-            if (!ttftMs) ttftMs = parseDurationMs(cm.timeToFirstToken);
-            if (maxContextTokens > 0 && speedSamples.length >= 5 && modelLabel) break;
+            if (!latestModelKey && itemModelKey && (uPromptIn > 0 || totalOut > 0)) {
+              latestModelKey = itemModelKey;
+            }
+            if (sm >= 250 && totalOut >= 15) {
+              const spd = Math.round((totalOut / (sm / 1000)) * 10) / 10;
+              if (spd > 0 && spd <= 1500) {
+                if (!lastStepTokPerSec) {
+                  lastStepTokPerSec = spd;
+                  lastStepStreamMs = sm;
+                  lastStepOutTok = totalOut;
+                  lastStepTtftMs = curTtft;
+                  lastStepEffectiveTokPerSec = (curTtft + sm) > 0
+                    ? Math.round((totalOut / ((curTtft + sm) / 1000)) * 10) / 10
+                    : spd;
+                }
+                if (sm >= 300 && totalOut >= 20) {
+                  if (!latestModelKey || !itemModelKey || itemModelKey === latestModelKey) {
+                    if (speedSamples.length < 3) {
+                      speedSamples.push(spd);
+                      sameModelOutSum += totalOut;
+                      sameModelStreamMsSum += sm;
+                    }
+                  } else if (fallbackSamples.length < 3) {
+                    fallbackSamples.push(spd);
+                  }
+                }
+              }
+            }
+            if (chatModelsSeen >= 12 && maxContextTokens > 0 && latestUsageContextTokens > 0 && speedSamples.length >= 3 && modelLabel) break;
           }
           const calcSpeedMedian = (arr) => {
             if (!arr || arr.length === 0) return 0;
@@ -1400,12 +1762,50 @@
             const raw = sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
             return Math.round(raw * 10) / 10;
           };
-          const tokPerSec = speedSamples.length > 0 ? calcSpeedMedian(speedSamples) : calcSpeedMedian(fallbackSamples);
-          gm = { maxContextTokens, estimatedTokensUsed, modelLabel, ttftMs, tokPerSec, tokenBreakdown };
+          const weightedSameModel = sameModelStreamMsSum > 0
+            ? Math.round((sameModelOutSum / (sameModelStreamMsSum / 1000)) * 10) / 10
+            : 0;
+          const medianFallback = calcSpeedMedian(speedSamples.length > 0 ? speedSamples : fallbackSamples);
+          const tokPerSec = (lastStepStreamMs >= 1000 && lastStepOutTok >= 80 && lastStepTokPerSec > 0)
+            ? lastStepTokPerSec
+            : (weightedSameModel || lastStepTokPerSec || medianFallback || 0);
+          const latestCacheHitPct = latestUsageCacheDenom > 0
+            ? Math.min(100, Math.round((latestUsageCacheRead / latestUsageCacheDenom) * 1000) / 10)
+            : null;
+          const recentCacheHitPct = recentCacheDenomSum > 0
+            ? Math.min(100, Math.round((recentCacheReadSum / recentCacheDenomSum) * 1000) / 10)
+            : null;
+          gm = {
+            maxContextTokens,
+            estimatedTokensUsed,
+            latestUsageContextTokens,
+            latestUsageInputTokens,
+            latestCacheHitPct,
+            recentCacheHitPct,
+            modelLabel,
+            ttftMs: lastStepTtftMs || ttftMs,
+            tokPerSec,
+            effectiveTokPerSec: lastStepEffectiveTokPerSec,
+            tokenBreakdown
+          };
           fallbackMetaCache.set(convId, { ts: now, steps: parsed.steps, data: gm });
         }
 
-        const ctxTok = Math.max(parsed.contextTokens, gm.estimatedTokensUsed || 0);
+        const isPostCompactNoPlanner = parsed.compactions > 0 && !parsed.afterCheckpointHasPlanner;
+        const ctxTok = isPostCompactNoPlanner
+          ? parsed.contextTokens
+          : ((gm.latestUsageContextTokens > 0 && (parsed.contextTokens === 0 || gm.latestUsageContextTokens > parsed.contextTokens))
+              ? gm.latestUsageContextTokens
+              : (parsed.contextTokens > 0 ? parsed.contextTokens : (gm.estimatedTokensUsed || 0)));
+        const ctxInTok = isPostCompactNoPlanner
+          ? parsed.contextInputTokens
+          : ((gm.latestUsageContextTokens > 0 && (parsed.contextTokens === 0 || gm.latestUsageContextTokens > parsed.contextTokens))
+              ? (gm.latestUsageInputTokens || parsed.contextInputTokens)
+              : parsed.contextInputTokens);
+        const activeHit = parsed.activeCacheHitPct !== null ? parsed.activeCacheHitPct : gm.recentCacheHitPct;
+        const latestHit = gm.latestCacheHitPct !== null && gm.latestCacheHitPct !== undefined ? gm.latestCacheHitPct : parsed.latestCacheHitPct;
+        const cumHit = parsed.cumulativeCacheHitPct;
+        const primaryHit = activeHit !== null && activeHit !== undefined ? activeHit : (latestHit !== null && latestHit !== undefined ? latestHit : cumHit);
         const ctxMax = gm.maxContextTokens || 0;
         const zeroConvPct = (parsed.steps === 0 && ctxTok === 0) ? 0 : null;
         const waitHit = waitingProjects.find((w) => w.convId === convId) || null;
@@ -1425,12 +1825,16 @@
           rounds: parsed.rounds,
           steps: parsed.steps,
           tokPerSec: gm.tokPerSec || parsed.tokPerSec || 0,
+          effectiveTokPerSec: gm.effectiveTokPerSec || 0,
           ttftMs: gm.ttftMs || 0,
           totalTokens: parsed.totalTokens,
           inputTokens: parsed.inputTokens,
           cacheReadTokens: parsed.cacheReadTokens,
           outputTokens: parsed.outputTokens,
-          cacheHitPct: parsed.cacheHitPct,
+          cacheHitPct: primaryHit,
+          activeCacheHitPct: activeHit,
+          latestCacheHitPct: latestHit,
+          cumulativeCacheHitPct: cumHit,
           contextTokens: ctxTok,
           contextMaxTokens: ctxMax,
           contextPct: ctxMax > 0 ? Math.min(100, Math.round((ctxTok / ctxMax) * 1000) / 10) : zeroConvPct,
@@ -1440,7 +1844,9 @@
             id: parsed.compactions >= 10 ? 'polluted' : (parsed.compactions >= 6 ? 'heavy' : (parsed.compactions >= 3 ? 'warm' : 'fresh')),
             label: parsed.compactions >= 10 ? 'Polluted' : (parsed.compactions >= 6 ? 'Heavy' : (parsed.compactions >= 3 ? 'Warm' : 'Fresh'))
           },
-          tokenBreakdown: gm.tokenBreakdown || null
+          tokenBreakdown: gm.tokenBreakdown
+            ? scaleTokenBreakdown(gm.tokenBreakdown, ctxInTok || 0, ctxTok)
+            : null
         };
       }
 
@@ -1451,7 +1857,8 @@
         conv,
         waitingProjects,
         quota: fallbackQuotaCache.data,
-        plan: fallbackPlanCache.data || { planName: '' }
+        plan: fallbackPlanCache.data || { planName: '' },
+        accountQuotas: listAccountQuotas()
       };
     }
 
@@ -1466,6 +1873,7 @@
         builtinSkins: assets.builtinSkins,
         sounds: assets.sounds,
         customAudio: assets.customAudio,
+        customSounds: assets.customSounds,
         sidecarInfo: findSidecarServerInfo()
       };
     });
@@ -1507,14 +1915,257 @@
       }
     });
 
-    ipcMain.handle('neko-hud:pick-audio', async (event) => {
+    async function showOpenDialogSafe(event, options) {
+      const dialog = electron && electron.dialog;
+      if (!dialog || typeof dialog.showOpenDialog !== 'function') {
+        throw new Error('Dialog unavailable');
+      }
+      const BrowserWindow = electron && electron.BrowserWindow;
+      let win = null;
       try {
-        const dialog = electron && electron.dialog;
-        const BrowserWindow = electron && electron.BrowserWindow;
-        if (!dialog) return { ok: false, error: 'Dialog unavailable' };
-        const win = (BrowserWindow && event && event.sender) ? BrowserWindow.fromWebContents(event.sender) : null;
-        const res = await dialog.showOpenDialog(win || undefined, {
-          title: '选择 Gemini 猫娘戳一戳音效文件',
+        if (BrowserWindow && typeof BrowserWindow.fromWebContents === 'function' && event && event.sender) {
+          win = BrowserWindow.fromWebContents(event.sender) || null;
+        }
+        if (!win && BrowserWindow && typeof BrowserWindow.getFocusedWindow === 'function') {
+          win = BrowserWindow.getFocusedWindow() || null;
+        }
+        if (win && typeof win.isDestroyed === 'function' && win.isDestroyed()) {
+          win = null;
+        }
+      } catch {
+        win = null;
+      }
+      return win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options);
+    }
+
+    let _cachedWcvMods = null;
+    function getAntigravityWcvModules() {
+      if (_cachedWcvMods) return _cachedWcvMods;
+      let utilsMod = null;
+      let registryMod = null;
+      let zOrderMod = null;
+      try { utilsMod = require('./utils'); } catch {}
+      try { registryMod = require('./wcvBrowserRegistry'); } catch {}
+      try { zOrderMod = require('./wcvZOrderController'); } catch {}
+      _cachedWcvMods = { utils: utilsMod, wcvBrowserRegistry: registryMod, wcvZOrderController: zOrderMod };
+      return _cachedWcvMods;
+    }
+
+    function resolveSenderHubWindow(event) {
+      const mods = getAntigravityWcvModules();
+      const utilsMod = mods && mods.utils;
+      const BrowserWindow = electron && electron.BrowserWindow;
+      let win = null;
+      try {
+        if (utilsMod && typeof utilsMod.resolveHubWindowFromWebContents === 'function' && event && event.sender) {
+          win = utilsMod.resolveHubWindowFromWebContents(event.sender) || null;
+        }
+        if (!win && BrowserWindow && typeof BrowserWindow.fromWebContents === 'function' && event && event.sender) {
+          win = BrowserWindow.fromWebContents(event.sender) || null;
+        }
+        if (!win && utilsMod && typeof utilsMod.getFocusedHubWindow === 'function') {
+          win = utilsMod.getFocusedHubWindow() || null;
+        }
+        if (!win && BrowserWindow && typeof BrowserWindow.getFocusedWindow === 'function') {
+          win = BrowserWindow.getFocusedWindow() || null;
+        }
+        if (win && typeof win.isDestroyed === 'function' && win.isDestroyed()) {
+          win = null;
+        }
+      } catch {
+        win = null;
+      }
+      return win;
+    }
+
+    function normalizeRectDip(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const x = Number(raw.x);
+      const y = Number(raw.y);
+      const width = Number(raw.width);
+      const height = Number(raw.height);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(width) || !Number.isFinite(height)) return null;
+      if (width <= 0 || height <= 0) return null;
+      return { x, y, width, height };
+    }
+
+    ipcMain.handle('neko-hud:get-side-pane-bounds', async (event) => {
+      const empty = { active: false, left: 0, rightInset: 0, top: 0, bottom: 0, rects: [] };
+      const win = resolveSenderHubWindow(event);
+      if (!win) return empty;
+      const mods = getAntigravityWcvModules();
+      const utilsMod = mods && mods.utils;
+      const registry = mods && mods.wcvBrowserRegistry && mods.wcvBrowserRegistry.wcvBrowserRegistry;
+
+      let cw = 0;
+      let ch = 0;
+      try {
+        if (typeof win.getContentSize === 'function') {
+          const sz = win.getContentSize();
+          if (Array.isArray(sz) && sz.length >= 2) {
+            cw = Number(sz[0]) || 0;
+            ch = Number(sz[1]) || 0;
+          }
+        }
+        if ((!cw || !ch) && typeof win.getBounds === 'function') {
+          const wb = win.getBounds();
+          cw = Number(wb && wb.width) || cw;
+          ch = Number(wb && wb.height) || ch;
+        }
+      } catch {}
+      if (!cw || !ch) return empty;
+
+      let zoom = 1;
+      try {
+        const rawZoom = event && event.sender && typeof event.sender.getZoomFactor === 'function'
+          ? Number(event.sender.getZoomFactor())
+          : 1;
+        if (Number.isFinite(rawZoom) && rawZoom > 0) {
+          zoom = Math.max(0.25, Math.min(4, rawZoom));
+        }
+      } catch {
+        zoom = 1;
+      }
+
+      const cssVw = cw / zoom;
+      const cssVh = ch / zoom;
+      const dipRects = [];
+      const seenViews = new Set();
+
+      const pushGuestBounds = (rawBounds, viewRef) => {
+        if (viewRef) {
+          if (seenViews.has(viewRef)) return;
+          seenViews.add(viewRef);
+        }
+        const b = normalizeRectDip(rawBounds);
+        if (b) dipRects.push(b);
+      };
+
+      try {
+        if (registry && typeof registry.getEntriesForWindow === 'function') {
+          const entries = registry.getEntriesForWindow(win) || [];
+          for (const entry of entries) {
+            if (!entry || !entry.visible) continue;
+            const rawB = entry.boundsDip || entry.appliedBoundsDip || (entry.view && typeof entry.view.getBounds === 'function' ? entry.view.getBounds() : null);
+            pushGuestBounds(rawB, entry.view || entry);
+          }
+        }
+      } catch {}
+
+      try {
+        const hubView = utilsMod && typeof utilsMod.getHubView === 'function' ? utilsMod.getHubView(win) : null;
+        const curtainView = utilsMod && typeof utilsMod.getHubCurtainView === 'function' ? utilsMod.getHubCurtainView(win) : null;
+        const catcherView = utilsMod && typeof utilsMod.getHubCatcherView === 'function' ? utilsMod.getHubCatcherView(win) : null;
+        const clipView = utilsMod && typeof utilsMod.getHubClipView === 'function' ? utilsMod.getHubClipView(win) : null;
+        const excluded = new Set([hubView, curtainView, catcherView, clipView].filter(Boolean));
+
+        const inspectChildren = (container) => {
+          const kids = container && Array.isArray(container.children) ? container.children : [];
+          for (const child of kids) {
+            if (!child || excluded.has(child) || seenViews.has(child)) continue;
+            try {
+              if (typeof child.getVisible === 'function' && child.getVisible() === false) continue;
+              if (typeof child.getBounds === 'function') {
+                pushGuestBounds(child.getBounds(), child);
+              }
+            } catch {}
+          }
+        };
+
+        if (win.contentView) inspectChildren(win.contentView);
+        if (clipView) {
+          let clipVisible = true;
+          try {
+            if (typeof clipView.getVisible === 'function' && clipView.getVisible() === false) clipVisible = false;
+          } catch {}
+          if (clipVisible) inspectChildren(clipView);
+        }
+      } catch {}
+
+      const minHeight = Math.max(140, cssVh * 0.35);
+      const rects = [];
+      for (const b of dipRects) {
+        const left = b.x / zoom;
+        const top = b.y / zoom;
+        const width = b.width / zoom;
+        const height = b.height / zoom;
+        const right = left + width;
+        if (width >= 140 && height >= minHeight && left >= 120 && right >= cssVw - 64 && width <= cssVw - 120) {
+          rects.push({
+            left: Math.round(left),
+            top: Math.round(top),
+            width: Math.round(width),
+            height: Math.round(height)
+          });
+        }
+      }
+
+      if (rects.length === 0) {
+        return { active: false, left: Math.round(cssVw), rightInset: 0, top: 0, bottom: 0, rects: [] };
+      }
+
+      const minLeft = Math.min(...rects.map((r) => r.left));
+      const minTop = Math.min(...rects.map((r) => r.top));
+      const maxBottom = Math.max(...rects.map((r) => r.top + r.height));
+      return {
+        active: true,
+        left: Math.round(minLeft),
+        rightInset: Math.max(0, Math.round(cssVw - minLeft)),
+        top: Math.round(minTop),
+        bottom: Math.round(maxBottom),
+        rects
+      };
+    });
+
+    const nekoOverlayWindows = new WeakMap();
+    const nekoOverlayCleanupSenders = new WeakSet();
+
+    ipcMain.handle('neko-hud:set-overlay-active', async (event, active) => {
+      const win = resolveSenderHubWindow(event);
+      if (!win) return { ok: false, changed: false, active: false };
+      const mods = getAntigravityWcvModules();
+      const controller = mods && mods.wcvZOrderController && mods.wcvZOrderController.wcvZOrderController;
+      if (!controller || typeof controller.setPortalOverlayOpen !== 'function') {
+        return { ok: false, changed: false, active: Boolean(active) };
+      }
+      const next = Boolean(active);
+      const prev = Boolean(nekoOverlayWindows.get(win));
+      if (prev === next) {
+        return { ok: true, changed: false, active: next };
+      }
+      nekoOverlayWindows.set(win, next);
+      try {
+        controller.setPortalOverlayOpen(win, next);
+      } catch {
+        return { ok: false, changed: false, active: prev };
+      }
+      if (next && event && event.sender && typeof event.sender.once === 'function' && !nekoOverlayCleanupSenders.has(event.sender)) {
+        nekoOverlayCleanupSenders.add(event.sender);
+        event.sender.once('destroyed', () => {
+          try {
+            if (nekoOverlayWindows.get(win)) {
+              nekoOverlayWindows.set(win, false);
+              if (!(typeof win.isDestroyed === 'function' && win.isDestroyed())) {
+                controller.setPortalOverlayOpen(win, false);
+              }
+            }
+          } catch {}
+        });
+      }
+      return { ok: true, changed: true, active: next };
+    });
+
+    ipcMain.handle('neko-hud:pick-audio', async (event, slot) => {
+      try {
+        const key = CUSTOM_SOUND_SLOTS.includes(slot) ? slot : 'release';
+        const labelMap = {
+          press: '点下音效',
+          release: '松开音效',
+          complete: '完成提示音',
+          review: '审核提醒音'
+        };
+        const res = await showOpenDialogSafe(event, {
+          title: `选择自定义${labelMap[key] || '音效'}文件`,
           filters: [
             { name: '音频文件', extensions: ['wav', 'mp3', 'ogg', 'm4a', 'aac', 'flac', 'webm'] }
           ],
@@ -1523,37 +2174,101 @@
         if (!res || res.canceled || !Array.isArray(res.filePaths) || res.filePaths.length === 0) {
           return { ok: false, canceled: true };
         }
-        const filePath = res.filePaths[0];
-        const ext = path.extname(filePath).toLowerCase();
+        const srcPath = res.filePaths[0];
+        const ext = path.extname(srcPath).toLowerCase();
         const mime = AUDIO_MIME_MAP[ext];
         if (!mime) return { ok: false, error: '不支持的音频格式' };
-        const b64 = readBase64Asset(filePath, 8 * 1024 * 1024);
-        if (!b64) return { ok: false, error: '音频文件为空或超过 8MB 限制' };
-        const prefs = savePrefs({ customAudioPath: filePath, soundSet: 'custom', soundEnabled: true });
+        const st = fs.statSync(srcPath);
+        if (!st.isFile() || st.size <= 0 || st.size > 8 * 1024 * 1024) {
+          return { ok: false, error: '音频文件为空或超过 8MB 限制' };
+        }
+        fs.mkdirSync(CUSTOM_SOUNDS_DIR, { recursive: true });
+        for (const existingExt of Object.keys(AUDIO_MIME_MAP)) {
+          const oldFile = path.join(CUSTOM_SOUNDS_DIR, `${key}${existingExt}`);
+          if (fs.existsSync(oldFile)) {
+            try { fs.rmSync(oldFile, { force: true }); } catch {}
+          }
+        }
+        const destPath = path.join(CUSTOM_SOUNDS_DIR, `${key}${ext}`);
+        fs.copyFileSync(srcPath, destPath);
+        const b64 = readBase64Asset(destPath, 8 * 1024 * 1024);
+        if (!b64) return { ok: false, error: '读取自定义音频失败' };
+
+        const current = loadPrefs();
+        const nextCustomSounds = { ...(current.customSounds || {}), [key]: destPath };
+        const nextCustomSoundNames = { ...(current.customSoundNames || {}), [key]: path.basename(srcPath) };
+        const patch = {
+          customSounds: nextCustomSounds,
+          customSoundNames: nextCustomSoundNames,
+          soundEnabled: true
+        };
+        if (key === 'press' || key === 'release') {
+          patch.soundSet = 'custom';
+        }
+        if (key === 'release') {
+          patch.customAudioPath = destPath;
+        }
+        if (key === 'complete') {
+          patch.completionSound = true;
+        }
+        if (key === 'review') {
+          patch.reviewAlertEnabled = true;
+          patch.reviewAlertSound = true;
+        }
+        const prefs = savePrefs(patch);
+        const assets = loadBootAssets(prefs);
         return {
           ok: true,
+          slot: key,
           prefs,
-          customAudio: {
-            path: filePath,
-            name: path.basename(filePath),
-            mime,
-            b64
-          }
+          customSound: assets.customSounds[key],
+          customSounds: assets.customSounds,
+          customAudio: assets.customAudio
         };
       } catch (err) {
         return { ok: false, error: err.message || '打开文件选择器失败' };
       }
     });
 
+    ipcMain.handle('neko-hud:reset-audio', async (_event, slot) => {
+      try {
+        const current = loadPrefs();
+        const nextCustomSounds = { ...(current.customSounds || {}) };
+        const nextCustomSoundNames = { ...(current.customSoundNames || {}) };
+        const targets = (slot && CUSTOM_SOUND_SLOTS.includes(slot)) ? [slot] : CUSTOM_SOUND_SLOTS;
+        for (const k of targets) {
+          if (nextCustomSounds[k] && nextCustomSounds[k].startsWith(CUSTOM_SOUNDS_DIR)) {
+            try { fs.rmSync(nextCustomSounds[k], { force: true }); } catch {}
+          }
+          nextCustomSounds[k] = '';
+          nextCustomSoundNames[k] = '';
+        }
+        const patch = {
+          customSounds: nextCustomSounds,
+          customSoundNames: nextCustomSoundNames
+        };
+        if (targets.includes('release')) {
+          patch.customAudioPath = '';
+        }
+        const prefs = savePrefs(patch);
+        const assets = loadBootAssets(prefs);
+        return {
+          ok: true,
+          slot: slot || '',
+          prefs,
+          customSounds: assets.customSounds,
+          customAudio: assets.customAudio
+        };
+      } catch (err) {
+        return { ok: false, error: err.message || '恢复默认音效失败' };
+      }
+    });
+
     ipcMain.handle('neko-hud:pick-frame', async (event, frameKey) => {
       try {
         const key = FRAME_KEYS.includes(frameKey) ? frameKey : 'idle';
-        const dialog = electron && electron.dialog;
-        const BrowserWindow = electron && electron.BrowserWindow;
-        if (!dialog) return { ok: false, error: 'Dialog unavailable' };
-        const win = (BrowserWindow && event && event.sender) ? BrowserWindow.fromWebContents(event.sender) : null;
         const labelMap = { idle: '主形象', eat: '思考(吃大米)差分', xd: '戳一下(><)差分', grin: '彩蛋(呲牙笑)差分', wait: '确认/审查差分' };
-        const res = await dialog.showOpenDialog(win || undefined, {
+        const res = await showOpenDialogSafe(event, {
           title: `选择自定义${labelMap[key] || '形象'}图片 (支持 PNG/WebP/JPG/GIF)`,
           filters: [
             { name: '图片文件', extensions: ['png', 'webp', 'jpg', 'jpeg', 'gif'] }
@@ -1648,6 +2363,11 @@
           if (qRes && qRes.ok && qRes.data && qRes.data.quota) {
             res.data.quota = qRes.data.quota;
           }
+          if (qRes && qRes.ok && qRes.data && Array.isArray(qRes.data.accountQuotas)) {
+            res.data.accountQuotas = qRes.data.accountQuotas;
+          } else if (!Array.isArray(res.data.accountQuotas)) {
+            res.data.accountQuotas = listAccountQuotas();
+          }
           if (!normalizedConvId) res.data.conv = null;
 
           // Merge live Language Server waitingProjects (authoritative across all projects) with Sidecar list
@@ -1685,6 +2405,46 @@
         }
       }
       return getFallbackSummary(normalizedConvId, Boolean(forceRefresh));
+    });
+
+    ipcMain.handle('neko-hud:forget-account', async (_event, email) => {
+      const targetEmail = String(email || '').trim().toLowerCase();
+      let accountQuotas = forgetAccountQuotaLocal(targetEmail);
+      try {
+        const info = findSidecarServerInfo();
+        if (info && info.port && targetEmail) {
+          const payload = JSON.stringify({ email: targetEmail });
+          await new Promise((resolve) => {
+            const req = http.request({
+              hostname: info.host || '127.0.0.1',
+              port: info.port,
+              path: '/api/account-quotas/forget' + (info.token ? `?token=${encodeURIComponent(info.token)}` : ''),
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(payload),
+                ...(info.token ? { 'X-Sidecar-Token': info.token } : {})
+              },
+              timeout: 1500
+            }, (res) => {
+              let b = '';
+              res.on('data', (c) => { b += c; });
+              res.on('end', () => {
+                try {
+                  const j = JSON.parse(b);
+                  if (j && Array.isArray(j.accountQuotas)) accountQuotas = j.accountQuotas;
+                } catch {}
+                resolve();
+              });
+            });
+            req.on('error', () => resolve());
+            req.on('timeout', () => { try { req.destroy(); } catch {} resolve(); });
+            req.write(payload);
+            req.end();
+          });
+        }
+      } catch {}
+      return { ok: true, accountQuotas };
     });
 
     ipcMain.handle('neko-hud:get-breakdown', async (_event, convId) => {

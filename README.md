@@ -1,8 +1,8 @@
-# Gemini 猫娘观察台 · 反重力观察窗（Antigravity Observer v1.4.0）
+# Gemini 猫娘观察台 · 反重力观察窗（Antigravity Observer v1.5.0）
 
 > 专为 **Google Antigravity**（已实测适配 `2.35.2`）打造的应用内紧贴右下角 **Gemini 猫娘桌面挂件**与**上下文 / Token / 额度观察窗**（GitHub 仓库：`antigravity-observer`，插件 ID：`gemini-neko-cockpit`，兼容保留 `AG_ZH` 中文汉化补丁）。
 
-[![version](https://img.shields.io/badge/version-v1.4.0-6366f1.svg)](https://github.com/yunjuanyunshu114-byte/antigravity-observer/releases)
+[![version](https://img.shields.io/badge/version-v1.5.0-6366f1.svg)](https://github.com/yunjuanyunshu114-byte/antigravity-observer/releases)
 [![Antigravity](https://img.shields.io/badge/Antigravity-2.35.2-8b5cf6.svg)](https://github.com/yunjuanyunshu114-byte/antigravity-observer)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-10b981.svg)](#第二步执行安装)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
@@ -13,7 +13,14 @@
 
 ---
 
-## 📋 v1.4.0 版本特性总览
+## 📋 v1.5.0 版本特性总览
+
+### ✨ v1.5.0 重点更新
+- **Antigravity 原生风格 UI 重构 & 气泡默认回归经典文本**：重构挂件右键浮窗、设置面板、热力图与观察弹窗视觉规范，对齐 Antigravity 原生深色极简风格（中性表面/边框、单色线性图标、4px 细进度条与细滚动条）；思考气泡默认回归经典文本模式，并保留进度条模式一键切换。
+- **权威数据源遥测重构（#22）**：对接服务端 `GetCascadeTrajectoryGeneratorMetadata` `chatModel.usage` 与压缩安全上下文口径，对齐官方上下文窗口计算公式与分桶比例；修复非相邻回放/回滚重复计入，区分展示当前窗口 / 最近一步 / 累计缓存命中率，并以含思考过程的同模型真实输出计算实时 `tok/s` 与 TTFT。
+- **多账号额度快照记忆与实时倒计时（#28）**：自动记忆最多 4 个账号的 `5h` 与周额度快照及重置倒计时，到期自动高亮「已到刷新时间 / 待同步」，防切号误报并支持跨浮窗、观察弹窗与 Sidecar 同步展示。
+- **分场景自定义音效 & 滚动条/侧边栏智能避让停靠（#23）**：支持分别为按下 / 松开 / 完成 / 确认四个场景配置自定义音频，新增右侧滚动条避让停靠边距与 **`📐 避让右侧边栏`**（默认开启：检测内置浏览器原生 `WebContentsView`、Sidecar 与分屏侧边栏，自动将猫娘左移至对话区右边缘并在打开全屏观察弹窗或拖拽时临时协调原生视图层级，彻底告别被浏览器侧栏遮挡）；修复 `ag-plugin-hub` 代理 Electron 环境下的原生文件选择器报错，并在安装时自动同步既有 Plugin Hub 副本。
+- **字号调节与效率增强（#16、#18、PR #20 / #21 / #29）**：新增底部统计栏与气泡内字体独立调节；引入独立历史额度页签、自定义气泡自动收起时长、Language Server 冷启动 RPC 重试、跨重启回合额度基线持久化、可选工具栏固定观察窗入口与中键快捷呼出 Sidecar。
 
 ### 1. 应用内紧贴右下角 Gemini 猫娘挂件
 - **无打扰静默待机**：紧贴窗口右下角（`0px` 贴边），平时仅展示统一无鲸鱼耳猫娘头发与蓝紫发色、透明抠图处理的 Gemini 娘主形象，不常驻额外按钮或遮挡工作区。
@@ -261,7 +268,7 @@ git pull origin main
 │   └── SKILL.md                     # 对话内快捷调用 Antigravity Skill
 ├── src/
 │   └── asar_patcher.js              # ASAR 无损重写与 SHA-256 块校验器
-├── plugin.json                      # Antigravity 插件元信息 (v1.4.0)
+├── plugin.json                      # Antigravity 插件元信息 (v1.5.0)
 ├── setup.cjs                        # 安装 / 暂存 / 状态检查 / 自检 / 卸载主程序
 ├── LICENSE                          # MIT 开源许可证
 ├── 双击安装观察窗补丁.bat             # Windows 一键安装脚本
@@ -280,6 +287,7 @@ git pull origin main
 - [`NAGOTOXIMU`](https://github.com/NAGOTOXIMU)（[Issue #8](https://github.com/yunjuanyunshu114-byte/antigravity-observer/issues/8)：推理模型 `tok/s` 测速口径分析与修复建议）
 - [`Pasitearko`](https://github.com/Pasitearko)（[Issue #16](https://github.com/yunjuanyunshu114-byte/antigravity-observer/issues/16)：底部统计栏字体放大与可调节建议）
 - [`lovely34016-boop`](https://github.com/lovely34016-boop)（[Issue #18](https://github.com/yunjuanyunshu114-byte/antigravity-observer/issues/18)：气泡内字号开放自定义调节建议）
+- [`shaojiuli`](https://github.com/shaojiuli)（[PR #20](https://github.com/yunjuanyunshu114-byte/antigravity-observer/pull/20) / [PR #21](https://github.com/yunjuanyunshu114-byte/antigravity-observer/pull/21) / [PR #29](https://github.com/yunjuanyunshu114-byte/antigravity-observer/pull/29)：历史额度页签与自定义气泡自动收起时长、LS 冷启动 RPC 重试与回合额度基线持久化、可选工具栏固定观察窗入口与中键快捷呼出 Sidecar）
 - [`Sutera-Diffusus/dsh-whale-musume`](https://github.com/Sutera-Diffusus/dsh-whale-musume)（静默待机与互动彩蛋理念）
 - [`subamanis/agy-cockpit`](https://github.com/subamanis/agy-cockpit)、[`n2ns/antigravity-panel`](https://github.com/n2ns/antigravity-panel)、[`YashjitPal/BetterGravity`](https://github.com/YashjitPal/BetterGravity)、[`qqxpee/antigravity2-cn`](https://github.com/qqxpee/antigravity2-cn)
 

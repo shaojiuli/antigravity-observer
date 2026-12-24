@@ -31,6 +31,26 @@
       '别戳太用力啦……会变笨的喵 ><'
     ];
 
+    const mkIco = (inner, size = 13) =>
+      `<svg class="gn-ui-ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+    const ICONS = {
+      sparkle: mkIco('<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z"/>', 13),
+      layers: mkIco('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>', 13),
+      activity: mkIco('<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>', 13),
+      zap: mkIco('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>', 13),
+      search: mkIco('<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', 13),
+      refresh: mkIco('<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>', 12),
+      settings: mkIco('<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/>', 13),
+      calendar: mkIco('<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>', 13),
+      type: mkIco('<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>', 13),
+      wrench: mkIco('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>', 12.5),
+      book: mkIco('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>', 12.5),
+      flame: mkIco('<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>', 12.5),
+      file: mkIco('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>', 12.5),
+      users: mkIco('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>', 12),
+      close: mkIco('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', 13)
+    };
+
     const CSS = `
 /* Antigravity Observer In-Window HUD + Gemini Catgirl Corner Widget */
 #${IDS.stats} {
@@ -86,8 +106,22 @@
   font-weight: 600;
 }
 
+.gn-ui-ico {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0.72;
+  display: inline-block;
+  vertical-align: -2px;
+}
+.gn-ico-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
 .gn-bar-row {
-  margin-bottom: 6px;
+  margin-bottom: 7px;
 }
 .gn-bar-meta {
   display: flex;
@@ -95,12 +129,12 @@
   align-items: center;
   gap: 8px;
   font-size: 11px;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 .gn-bar-track {
-  height: 6px;
+  height: 4px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--foreground, #fff) 10%, transparent);
+  background: color-mix(in srgb, var(--foreground, #fff) 9%, transparent);
   overflow: hidden;
 }
 .gn-bar-fill {
@@ -109,33 +143,78 @@
   transition: width 0.25s ease, background 0.25s ease;
 }
 .gn-kv-k {
-  font-size: 10px;
-  color: var(--muted-foreground, #94a3b8);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted-foreground, #8e8e93);
 }
 .gn-kv-v {
-  font-size: 12px;
-  font-weight: 700;
-  margin-top: 1px;
+  font-size: 13.5px;
+  font-weight: 600;
+  margin-top: 3px;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 .gn-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   padding: 3px 8px;
   border-radius: 6px;
   font-size: 11px;
-  border: 1px solid color-mix(in srgb, var(--border, #ffffff24) 90%, transparent);
-  background: transparent;
+  font-weight: 500;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  background: color-mix(in srgb, var(--foreground, #fff) 3%, transparent);
   color: inherit;
   cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .gn-chip:hover {
-  border-color: rgba(139, 92, 246, 0.65);
-  background: rgba(139, 92, 246, 0.12);
+  border-color: color-mix(in srgb, var(--foreground, #fff) 22%, transparent);
+  background: color-mix(in srgb, var(--foreground, #fff) 8%, transparent);
 }
 .gn-chip.is-active {
-  background: #7c3aed;
-  color: #fff;
-  border-color: #7c3aed;
+  background: var(--foreground, #ededed);
+  color: var(--background, #111113);
+  border-color: transparent;
+  font-weight: 600;
+}
+.gn-icon-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted-foreground, #8e8e93);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.gn-icon-btn:hover {
+  background: color-mix(in srgb, var(--foreground, #fff) 8%, transparent);
+  color: var(--foreground, #ededed);
+}
+.gn-select {
+  height: 28px;
+  max-width: 340px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  background: color-mix(in srgb, var(--foreground, #fff) 4%, transparent);
+  color: inherit;
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.gn-select:hover,
+.gn-select:focus {
+  border-color: color-mix(in srgb, var(--foreground, #fff) 26%, transparent);
+  background: color-mix(in srgb, var(--foreground, #fff) 7%, transparent);
 }
 
 /* ---- Bottom-Right Gemini Catgirl Corner Widget ---- */
@@ -354,7 +433,7 @@
   display: block;
   overflow: visible;
   pointer-events: none;
-  filter: drop-shadow(0 8px 20px rgba(15, 23, 42, 0.22));
+  filter: drop-shadow(0 10px 22px rgba(24, 34, 78, 0.24)) drop-shadow(0 2px 6px rgba(99, 102, 241, 0.14));
   transition: transform 0.25s ease;
 }
 #${IDS.petRoot}.is-left .gn-thought-svg {
@@ -369,9 +448,9 @@
 #${IDS.petRoot} .gn-thought-hit {
   position: absolute;
   left: 8%;
-  top: 5%;
+  top: 4.8%;
   width: 84%;
-  height: 65%;
+  height: 65.6%;
   border-radius: 999px;
   pointer-events: none;
   cursor: pointer;
@@ -380,7 +459,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: calc(14px * var(--gn-bubble-scale, 1)) calc(12px * var(--gn-bubble-scale, 1)) calc(2px * var(--gn-bubble-scale, 1));
+  padding: calc(7px * var(--gn-bubble-scale, 1)) calc(14px * var(--gn-bubble-scale, 1));
   overflow: hidden;
   transition: opacity 0.12s ease;
 }
@@ -388,7 +467,7 @@
   pointer-events: auto;
 }
 #${IDS.petRoot}.is-top .gn-thought-hit {
-  top: 30%;
+  top: 29.6%;
 }
 #${IDS.petRoot} .gn-thought-hit.is-fading {
   opacity: 0;
@@ -426,8 +505,104 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-#${IDS.petRoot}.is-review-alert .gn-thought-svg ellipse {
-  stroke: #d97706;
+.gn-th-quota-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(3.5px * var(--gn-bubble-scale, 1));
+}
+.gn-th-q-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3px * var(--gn-bubble-scale, 1));
+  font-size: calc(10px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));
+  font-weight: 700;
+  color: #526096;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+}
+.gn-th-q-star {
+  color: #7c3aed;
+  font-size: calc(9.5px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));
+  line-height: 1;
+}
+.gn-th-q-hero {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: calc(2px * var(--gn-bubble-scale, 1));
+  line-height: 1;
+  margin: calc(0.5px * var(--gn-bubble-scale, 1)) 0;
+}
+.gn-th-q-prefix {
+  font-size: calc(13px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));
+  font-weight: 800;
+  opacity: 0.85;
+  letter-spacing: 0.02em;
+}
+.gn-th-q-num {
+  font-size: calc(27px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  background-image: var(--gn-hero-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 6px var(--gn-hero-glow));
+}
+.gn-th-q-unit {
+  font-size: calc(14px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));
+  font-weight: 800;
+  opacity: 0.9;
+}
+.gn-th-q-bar {
+  width: 58%;
+  height: calc(3.5px * var(--gn-bubble-scale, 1));
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.12);
+  overflow: hidden;
+  margin: calc(1px * var(--gn-bubble-scale, 1)) 0 calc(2px * var(--gn-bubble-scale, 1));
+}
+.gn-th-q-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gn-th-q-week {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4.5px * var(--gn-bubble-scale, 1));
+  padding: calc(2.5px * var(--gn-bubble-scale, 1)) calc(9px * var(--gn-bubble-scale, 1));
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.08), rgba(168, 85, 247, 0.06));
+  border: 1px solid rgba(99, 102, 241, 0.16);
+  font-size: calc(10.5px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));
+  font-weight: 700;
+  color: #475569;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gn-th-q-dot {
+  width: calc(5.5px * var(--gn-bubble-scale, 1));
+  height: calc(5.5px * var(--gn-bubble-scale, 1));
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.gn-th-q-week-val {
+  font-weight: 900;
+  color: #1e293b;
+}
+#${IDS.petRoot}.is-review-alert .gn-thought-svg .gn-th-outline {
+  stroke: #d97706 !important;
+}
+#${IDS.petRoot}.is-review-alert .gn-thought-svg .gn-th-sparkle {
+  fill: #f59e0b;
+  opacity: 0.55;
 }
 .gn-th-proj {
   font-size: calc(14px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));
@@ -446,7 +621,7 @@
   font-weight: 600;
 }
 .gn-th-bars {
-  width: 90%;
+  width: 84%;
   display: flex;
   flex-direction: column;
   gap: calc(3.5px * var(--gn-bubble-scale, 1));
@@ -486,23 +661,48 @@
   position: absolute;
   bottom: calc(100% + 6px);
   right: 8px;
-  width: 306px;
+  width: 312px;
   max-width: calc(100vw - 20px);
   max-height: min(76vh, 540px);
   overflow-y: auto;
-  padding: 11px 12px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--card, #141724) 96%, #121526);
-  color: var(--foreground, #f8fafc);
-  border: 1px solid rgba(167, 139, 250, 0.38);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.44);
-  backdrop-filter: blur(16px);
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground, #fff) 16%, transparent) transparent;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: var(--popover, var(--card, #161618));
+  color: var(--popover-foreground, var(--foreground, #ededed));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.44), 0 0 0 1px color-mix(in srgb, var(--foreground, #fff) 4%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-font-smoothing: antialiased;
   z-index: 12;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transform: translateY(8px) scale(0.97);
   transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+}
+#${IDS.petRoot} .gn-panel::-webkit-scrollbar,
+.gn-modal-body::-webkit-scrollbar,
+.gn-dialogue-list::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+#${IDS.petRoot} .gn-panel::-webkit-scrollbar-track,
+.gn-modal-body::-webkit-scrollbar-track,
+.gn-dialogue-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+#${IDS.petRoot} .gn-panel::-webkit-scrollbar-thumb,
+.gn-modal-body::-webkit-scrollbar-thumb,
+.gn-dialogue-list::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--foreground, #fff) 16%, transparent);
+  border-radius: 999px;
+}
+#${IDS.petRoot} .gn-panel::-webkit-scrollbar-thumb:hover,
+.gn-modal-body::-webkit-scrollbar-thumb:hover,
+.gn-dialogue-list::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--foreground, #fff) 28%, transparent);
 }
 #${IDS.petRoot}.is-left .gn-panel {
   right: auto;
@@ -524,56 +724,72 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border, rgba(255,255,255,0.12)) 85%, transparent);
+  gap: 8px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
 }
 .gn-card-title {
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 12.5px;
-  font-weight: 800;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   min-width: 0;
 }
 .gn-state-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 10px;
-  font-weight: 700;
-  padding: 1px 6px;
+  font-weight: 500;
+  padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(139, 92, 246, 0.18);
-  color: color-mix(in srgb, #8b5cf6 55%, var(--foreground, #e9d5ff));
-  border: 1px solid rgba(139, 92, 246, 0.38);
+  background: color-mix(in srgb, var(--foreground, #fff) 6%, transparent);
+  color: var(--muted-foreground, #a1a1aa);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
   white-space: nowrap;
 }
+.gn-state-tag::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #71717a;
+  flex-shrink: 0;
+}
 .gn-state-tag.is-eat {
-  background: rgba(245, 158, 11, 0.18);
-  color: color-mix(in srgb, #f59e0b 65%, var(--foreground, #fef3c7));
-  border-color: rgba(245, 158, 11, 0.42);
+  background: rgba(245, 158, 11, 0.12);
+  color: color-mix(in srgb, #f59e0b 75%, var(--foreground, #fef3c7));
+  border-color: rgba(245, 158, 11, 0.3);
 }
+.gn-state-tag.is-eat::before { background: #f59e0b; }
 .gn-state-tag.is-xd {
-  background: rgba(236, 72, 153, 0.18);
-  color: color-mix(in srgb, #ec4899 65%, var(--foreground, #fce7f3));
-  border-color: rgba(236, 72, 153, 0.42);
+  background: rgba(236, 72, 153, 0.12);
+  color: color-mix(in srgb, #ec4899 72%, var(--foreground, #fce7f3));
+  border-color: rgba(236, 72, 153, 0.3);
 }
+.gn-state-tag.is-xd::before { background: #ec4899; }
 .gn-state-tag.is-grin {
-  background: rgba(16, 185, 129, 0.18);
-  color: color-mix(in srgb, #10b981 65%, var(--foreground, #d1fae5));
-  border-color: rgba(16, 185, 129, 0.42);
+  background: rgba(16, 185, 129, 0.12);
+  color: color-mix(in srgb, #10b981 75%, var(--foreground, #d1fae5));
+  border-color: rgba(16, 185, 129, 0.3);
 }
+.gn-state-tag.is-grin::before { background: #10b981; }
 .gn-state-tag.is-wait {
-  background: rgba(245, 158, 11, 0.22);
-  color: color-mix(in srgb, #d97706 72%, var(--foreground, #fef3c7));
-  border-color: rgba(217, 119, 6, 0.5);
+  background: rgba(245, 158, 11, 0.16);
+  color: color-mix(in srgb, #f59e0b 82%, var(--foreground, #fef3c7));
+  border-color: rgba(217, 119, 6, 0.4);
 }
+.gn-state-tag.is-wait::before { background: #f59e0b; }
 .gn-card-sec {
-  margin-top: 9px;
+  margin-top: 11px;
 }
 .gn-card-sec-title {
   font-size: 11px;
-  font-weight: 700;
-  color: var(--muted-foreground, #94a3b8);
-  margin-bottom: 5px;
+  font-weight: 500;
+  color: var(--muted-foreground, #8e8e93);
+  margin-bottom: 6px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -585,50 +801,61 @@
   gap: 6px;
 }
 .gn-kv {
-  padding: 6px 8px;
+  padding: 7px 9px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--foreground, #fff) 5%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border, rgba(255,255,255,0.1)) 85%, transparent);
+  background: color-mix(in srgb, var(--foreground, #fff) 3%, transparent);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
 }
 .gn-sub-breakdown {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 7px;
-  margin-top: 4px;
+  gap: 4px 8px;
+  margin-top: 5px;
   font-size: 10px;
-  color: var(--muted-foreground, #94a3b8);
+  color: var(--muted-foreground, #8e8e93);
 }
 .gn-card-actions {
   display: flex;
   gap: 6px;
-  margin-top: 10px;
+  margin-top: 12px;
   flex-wrap: wrap;
 }
 .gn-btn {
   flex: 1 1 auto;
-  padding: 6px 8px;
-  border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--border, rgba(255,255,255,0.18)) 90%, transparent);
-  background: color-mix(in srgb, var(--foreground, #fff) 7%, transparent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  background: color-mix(in srgb, var(--foreground, #fff) 4%, transparent);
   color: inherit;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 500;
   cursor: pointer;
   text-align: center;
   white-space: nowrap;
-  transition: border-color 0.14s ease, background 0.14s ease;
+  transition: border-color 0.14s ease, background 0.14s ease, opacity 0.14s ease;
 }
 .gn-btn:hover {
-  border-color: #8b5cf6;
-  background: rgba(139, 92, 246, 0.16);
+  border-color: color-mix(in srgb, var(--foreground, #fff) 20%, transparent);
+  background: color-mix(in srgb, var(--foreground, #fff) 9%, transparent);
 }
 .gn-btn-primary {
-  background: linear-gradient(135deg, #7c3aed, #2563eb);
-  color: #fff;
+  background: var(--primary, var(--foreground, #ededed));
+  color: var(--primary-foreground, var(--background, #111113));
   border-color: transparent;
+  font-weight: 600;
 }
 .gn-btn-primary:hover {
-  filter: brightness(1.08);
+  background: var(--primary, var(--foreground, #ededed));
+  border-color: transparent;
+  opacity: 0.9;
+}
+.gn-btn-primary .gn-ui-ico {
+  opacity: 0.92;
 }
 .gn-gh-wrap {
   margin-top: 9px;
@@ -749,7 +976,7 @@
 }
 .gn-range {
   width: 100%;
-  accent-color: #8b5cf6;
+  accent-color: var(--foreground, #e4e4e7);
   cursor: pointer;
 }
 .gn-chip-row {
@@ -774,7 +1001,7 @@
   outline: none;
 }
 .gn-text-input:focus {
-  border-color: #8b5cf6;
+  border-color: color-mix(in srgb, var(--foreground, #fff) 32%, transparent);
 }
 .gn-dialogue-list {
   margin-top: 6px;
@@ -811,6 +1038,86 @@
 .gn-del-btn:hover {
   color: #ef4444;
 }
+.gn-sound-list {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gn-sound-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--foreground, #fff) 5%, transparent);
+  font-size: 10.5px;
+}
+.gn-sound-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gn-sound-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.72;
+  font-size: 10px;
+}
+.gn-sound-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.gn-other-accounts {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed color-mix(in srgb, var(--foreground, #fff) 14%, transparent);
+}
+.gn-other-accounts-title {
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.78;
+  margin-bottom: 4px;
+}
+.gn-other-acc-card {
+  padding: 5px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--foreground, #fff) 5%, transparent);
+  margin-bottom: 4px;
+  font-size: 10px;
+}
+.gn-other-acc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+.gn-other-acc-email {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.gn-other-acc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  line-height: 1.4;
+}
+.gn-reset-expired {
+  color: #10b981;
+  font-weight: 700;
+}
 
 /* Floating Heart / Sparkle Particles */
 .gn-particle {
@@ -839,8 +1146,8 @@
   position: fixed;
   inset: 0;
   z-index: 2147483100;
-  background: rgba(9, 11, 20, 0.62);
-  backdrop-filter: blur(6px);
+  background: rgba(0, 0, 0, 0.54);
+  backdrop-filter: blur(4px);
   display: none;
   align-items: center;
   justify-content: center;
@@ -867,8 +1174,8 @@
   margin-top: 7px;
 }
 .gn-daily-row.is-today {
-  border-color: rgba(139, 92, 246, 0.45);
-  background: rgba(139, 92, 246, 0.08);
+  border-color: color-mix(in srgb, var(--foreground, #fff) 22%, transparent);
+  background: color-mix(in srgb, var(--foreground, #fff) 5%, transparent);
 }
 .gn-daily-row-top {
   display: flex;
@@ -885,15 +1192,15 @@
 }
 .gn-daily-tag {
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(139, 92, 246, 0.16);
-  color: color-mix(in srgb, var(--foreground, #ddd6fe) 68%, #7c3aed);
+  background: color-mix(in srgb, var(--foreground, #fff) 9%, transparent);
+  color: var(--foreground, #e4e4e7);
 }
 .gn-daily-bar-wrap {
   margin-top: 6px;
-  height: 7px;
+  height: 5px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--foreground, #fff) 8%, transparent);
   overflow: hidden;
@@ -928,41 +1235,44 @@
   vertical-align: middle;
 }
 .gn-modal-card {
-  width: min(760px, 95vw);
+  width: min(760px, 94vw);
   max-height: 86vh;
   display: flex;
   flex-direction: column;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--card, #141722) 98%, #0f172a);
-  color: var(--foreground, #f8fafc);
-  border: 1px solid rgba(139, 92, 246, 0.35);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.52);
+  border-radius: 12px;
+  background: var(--card, var(--background, #141416));
+  color: var(--foreground, #ededed);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.56), 0 0 0 1px color-mix(in srgb, var(--foreground, #fff) 4%, transparent);
+  -webkit-font-smoothing: antialiased;
   overflow: hidden;
   pointer-events: auto;
 }
 .gn-modal-head {
   flex-shrink: 0;
-  padding: 14px 18px;
+  padding: 12px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border, #ffffff18) 85%, transparent);
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
 }
 #gn-conv-select option {
-  background: var(--card, #181a24);
-  color: var(--foreground, #f8fafc);
+  background: var(--card, #18181b);
+  color: var(--foreground, #ededed);
 }
 .gn-modal-body {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 16px 18px 20px;
+  padding: 14px 16px 18px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground, #fff) 16%, transparent) transparent;
   overscroll-behavior: contain;
   display: block;
 }
 .gn-modal-body > * + * {
-  margin-top: 12px;
+  margin-top: 10px;
 }
 .gn-stat-cards {
   display: grid;
@@ -974,17 +1284,19 @@
 }
 .gn-box {
   padding: 11px 13px;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--foreground, #fff) 4%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border, #ffffff15) 90%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--foreground, #fff) 2.8%, transparent);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
 }
 .gn-box-title {
   font-size: 12px;
-  font-weight: 700;
-  margin-bottom: 8px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-bottom: 9px;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
 }
 .gn-row-line {
   display: flex;
@@ -1041,6 +1353,45 @@
       return compact === '即将重置'
         ? `${prefix ? `${prefix} ` : ''}即将重置`
         : `${prefix ? `${prefix} ` : ''}${compact}重置`;
+    }
+
+    function fmtAccountResetStatus(isoOrMs) {
+      const ms = typeof isoOrMs === 'number' ? isoOrMs : Date.parse(isoOrMs || '');
+      if (!ms || !Number.isFinite(ms) || ms <= 0) return { text: '', expired: false };
+      const diff = ms - Date.now();
+      if (diff <= 0) return { text: '已到刷新时间 / 待同步', expired: true };
+      const mins = Math.floor(diff / 60000);
+      const hrs = Math.floor(mins / 60);
+      const days = Math.floor(hrs / 24);
+      const dt = new Date(ms);
+      const pad = (n) => String(n).padStart(2, '0');
+      const hhmm = `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+      const clock = diff >= 86400000 ? `${pad(dt.getMonth() + 1)}/${pad(dt.getDate())} ${hhmm}` : hhmm;
+      if (days > 0) return { text: `${days}天${hrs % 24}小时后重置 (${clock})`, expired: false };
+      if (hrs > 0) return { text: `${hrs}小时${mins % 60}分后重置 (${clock})`, expired: false };
+      return { text: `${Math.max(1, mins)}分钟后重置 (${clock})`, expired: false };
+    }
+
+    function fmtRelativeAgo(ms) {
+      const n = Number(ms) || 0;
+      if (!n || n <= 0) return '';
+      const diff = Math.max(0, Date.now() - n);
+      const mins = Math.floor(diff / 60000);
+      if (mins < 1) return '刚刚';
+      if (mins < 60) return `${mins}分钟前`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs}小时前`;
+      return `${Math.floor(hrs / 24)}天前`;
+    }
+
+    function getOtherRememberedAccounts() {
+      const list = (hud.state && Array.isArray(hud.state.accountQuotas)) ? hud.state.accountQuotas : [];
+      const activeEmail = String((hud.state && hud.state.plan && hud.state.plan.email) || '').trim().toLowerCase();
+      return list.filter((a) => {
+        if (!a || typeof a.email !== 'string') return false;
+        const em = a.email.trim().toLowerCase();
+        return em && em !== activeEmail;
+      });
     }
 
     function esc(s) {
@@ -1172,7 +1523,7 @@
         bubbleFontScale: 1,
         bubbleAutoHideSec: 8,
         turnCostAutoHideSec: 10,
-        bubbleStyle: 'bars',
+        bubbleStyle: 'text',
         openSidecarShortcut: 'off',
         pinObserverToolbar: false,
         opacity: 1,
@@ -1180,6 +1531,11 @@
         soundSet: 'boing',
         volume: 0.78,
         customAudioPath: '',
+        customSounds: { press: '', release: '', complete: '', review: '' },
+        customSoundNames: { press: '', release: '', complete: '', review: '' },
+        avoidSidePane: true,
+        avoidScrollbar: false,
+        scrollbarMargin: 16,
         completionEasterEgg: true,
         completionSound: false,
         turnCostBubble: true,
@@ -1196,6 +1552,7 @@
       builtinSkins: { purple: {}, heterochromia: {} },
       soundsB64: {},
       customAudio: null,
+      customSounds: { press: null, release: null, complete: null, review: null },
       activeConvId: '__init__',
       refreshSeq: 0,
       state: null,
@@ -1215,6 +1572,8 @@
       currentDialogue: '',
       lastDialogueText: '',
       panelMode: '', // '' | 'card' (Image 4) | 'settings' | 'daily'
+      settingsNotice: '',
+      settingsNoticeTimer: null,
       lastCardHeight: 0,
       dailyPanelData: null,
       dailyPanelLoading: false,
@@ -1239,7 +1598,16 @@
       alertedReviewKeys: new Set(),
       dismissedReviewKeys: new Set(),
       reviewClearGrace: new Map(),
-      curPose: 'idle'
+      curPose: 'idle',
+      nativeSidePane: { active: false, left: 0, rightInset: 0, top: 0, bottom: 0, ts: 0 },
+      lastSidePaneInset: 0,
+      sidePaneResizeTimer: null,
+      sidePaneIpcTimer: null,
+      sidePaneLastIpcAt: 0,
+      chatPaneResizeObs: null,
+      chatPaneObservedEl: null,
+      overlayActiveSent: false,
+      isDraggingPet: false
     };
 
     // ---- Web Audio Engine (Pre-decoded IPC buffers + IME guard + Idle Suspend) ----
@@ -1330,19 +1698,36 @@
       }
     }
 
+    function getCustomSoundAsset(slot) {
+      if (hud.customSounds && hud.customSounds[slot] && hud.customSounds[slot].b64) {
+        return hud.customSounds[slot];
+      }
+      if (slot === 'release' && hud.customAudio && hud.customAudio.b64) {
+        return hud.customAudio;
+      }
+      return null;
+    }
+
     function warmActiveSounds() {
       if (!hud.prefs.soundEnabled) return;
       if (hud.composing) return;
       const set = hud.prefs.soundSet || 'boing';
-      if (set === 'custom' && hud.customAudio && hud.customAudio.b64) {
-        void decodeSoundKey('custom', hud.customAudio.b64);
+      if (set === 'custom') {
+        const pressAsset = getCustomSoundAsset('press');
+        const relAsset = getCustomSoundAsset('release');
+        if (pressAsset) void decodeSoundKey('custom_press', pressAsset.b64);
+        if (relAsset) void decodeSoundKey('custom_release', relAsset.b64);
       } else {
         const activeSet = ['boing', 'nya', 'duck'].includes(set) ? set : 'boing';
         if (hud.soundsB64[`${activeSet}_press`]) void decodeSoundKey(`${activeSet}_press`, hud.soundsB64[`${activeSet}_press`]);
         if (hud.soundsB64[`${activeSet}_release`]) void decodeSoundKey(`${activeSet}_release`, hud.soundsB64[`${activeSet}_release`]);
       }
-      if (hud.soundsB64.combo_chime) void decodeSoundKey('combo_chime', hud.soundsB64.combo_chime);
-      if (hud.soundsB64.review_alert) void decodeSoundKey('review_alert', hud.soundsB64.review_alert);
+      const completeAsset = getCustomSoundAsset('complete');
+      if (completeAsset) void decodeSoundKey('custom_complete', completeAsset.b64);
+      else if (hud.soundsB64.combo_chime) void decodeSoundKey('combo_chime', hud.soundsB64.combo_chime);
+      const reviewAsset = getCustomSoundAsset('review');
+      if (reviewAsset) void decodeSoundKey('custom_review', reviewAsset.b64);
+      else if (hud.soundsB64.review_alert) void decodeSoundKey('review_alert', hud.soundsB64.review_alert);
     }
 
     function playOscFallback(kind) {
@@ -1437,7 +1822,19 @@
     function playPressSound() {
       if (!hud.prefs.soundEnabled) return;
       const set = hud.prefs.soundSet || 'boing';
-      if (set === 'custom') return;
+      if (set === 'custom') {
+        const pressAsset = getCustomSoundAsset('press');
+        if (!pressAsset) return;
+        const buf = decodedAudio.custom_press;
+        if (buf) {
+          lastPressPlayback = { startedAt: performance.now(), duration: buf.duration, key: 'custom_press' };
+          playDecodedBuffer(buf, 0);
+        } else {
+          lastPressPlayback = { startedAt: performance.now(), duration: 0.08, key: 'custom_press' };
+          playKeyedSound('custom_press', pressAsset.b64, 0, 'press');
+        }
+        return;
+      }
       const key = `${set}_press`;
       const b64 = hud.soundsB64[key];
       const buf = decodedAudio[key];
@@ -1452,18 +1849,17 @@
 
     function playPokeReleaseSound(isCombo = false) {
       if (!hud.prefs.soundEnabled) return;
-      if (isCombo && hud.soundsB64.combo_chime) {
-        playKeyedSound('combo_chime', hud.soundsB64.combo_chime, 0.02, 'release');
-        return;
+      if (isCombo) {
+        const completeAsset = getCustomSoundAsset('complete');
+        if (completeAsset) {
+          playKeyedSound('custom_complete', completeAsset.b64, 0.02, 'release');
+          return;
+        }
+        if (hud.soundsB64.combo_chime) {
+          playKeyedSound('combo_chime', hud.soundsB64.combo_chime, 0.02, 'release');
+          return;
+        }
       }
-      const set = hud.prefs.soundSet || 'boing';
-      if (set === 'custom' && hud.customAudio && hud.customAudio.b64) {
-        playKeyedSound('custom', hud.customAudio.b64, 0, 'release');
-        return;
-      }
-      const activeSet = ['boing', 'nya', 'duck'].includes(set) ? set : 'boing';
-      const key = `${activeSet}_release`;
-      const b64 = hud.soundsB64[key];
       let delaySec = 0;
       if (lastPressPlayback.startedAt > 0 && lastPressPlayback.duration > 0) {
         const elapsed = (performance.now() - lastPressPlayback.startedAt) / 1000;
@@ -1472,11 +1868,28 @@
           delaySec = Math.max(0, remain - RELEASE_LEAD_MS / 1000);
         }
       }
+      const set = hud.prefs.soundSet || 'boing';
+      if (set === 'custom') {
+        const relAsset = getCustomSoundAsset('release');
+        if (relAsset) {
+          playKeyedSound('custom_release', relAsset.b64, delaySec, 'release');
+          return;
+        }
+        if (getCustomSoundAsset('press')) return;
+      }
+      const activeSet = ['boing', 'nya', 'duck'].includes(set) ? set : 'boing';
+      const key = `${activeSet}_release`;
+      const b64 = hud.soundsB64[key];
       playKeyedSound(key, b64, delaySec, 'release');
     }
 
     function playCompletionSound() {
       if (!hud.prefs.soundEnabled || !hud.prefs.completionSound) return;
+      const customComplete = getCustomSoundAsset('complete');
+      if (customComplete) {
+        playKeyedSound('custom_complete', customComplete.b64, 0, 'release');
+        return;
+      }
       if (hud.soundsB64.combo_chime) {
         playKeyedSound('combo_chime', hud.soundsB64.combo_chime, 0, 'release');
       }
@@ -1484,7 +1897,36 @@
 
     function playReviewAlertSound() {
       if (!hud.prefs.soundEnabled || hud.prefs.reviewAlertSound === false) return;
+      const customReview = getCustomSoundAsset('review');
+      if (customReview) {
+        playKeyedSound('custom_review', customReview.b64, 0, 'alert');
+        return;
+      }
       playKeyedSound('review_alert', hud.soundsB64.review_alert, 0, 'alert');
+    }
+
+    function previewSoundSlot(slot) {
+      if (!hud.prefs.soundEnabled) savePrefsPatch({ soundEnabled: true });
+      warmActiveSounds();
+      const set = hud.prefs.soundSet || 'boing';
+      const activeSet = ['boing', 'nya', 'duck'].includes(set) ? set : 'boing';
+      if (slot === 'press') {
+        const a = getCustomSoundAsset('press');
+        if (a) playKeyedSound('custom_press', a.b64, 0, 'press');
+        else playKeyedSound(`${activeSet}_press`, hud.soundsB64[`${activeSet}_press`], 0, 'press');
+      } else if (slot === 'release') {
+        const a = getCustomSoundAsset('release');
+        if (a) playKeyedSound('custom_release', a.b64, 0, 'release');
+        else playKeyedSound(`${activeSet}_release`, hud.soundsB64[`${activeSet}_release`], 0, 'release');
+      } else if (slot === 'complete') {
+        const a = getCustomSoundAsset('complete');
+        if (a) playKeyedSound('custom_complete', a.b64, 0, 'release');
+        else playKeyedSound('combo_chime', hud.soundsB64.combo_chime, 0, 'release');
+      } else if (slot === 'review') {
+        const a = getCustomSoundAsset('review');
+        if (a) playKeyedSound('custom_review', a.b64, 0, 'alert');
+        else playKeyedSound('review_alert', hud.soundsB64.review_alert, 0, 'alert');
+      }
     }
 
     // ---- Shared Conversation Sync ----
@@ -1663,7 +2105,160 @@
       };
     }
 
-    function anchorToLeftTop(anchor, size) {
+    function syncNativeOverlayState() {
+      const active = Boolean(hud.modalOpen || hud.dailyModalOpen || hud.isDraggingPet);
+      if (active === hud.overlayActiveSent) return;
+      hud.overlayActiveSent = active;
+      try {
+        ipcRenderer.invoke('neko-hud:set-overlay-active', active).catch(() => {});
+      } catch {}
+    }
+
+    function getScrollbarInset() {
+      if (!hud.prefs.avoidScrollbar) return 0;
+      const v = Number(hud.prefs.scrollbarMargin);
+      return Number.isFinite(v) ? Math.max(6, Math.min(48, Math.round(v))) : 16;
+    }
+
+    function isSidePaneCandidateRect(r, vw, vh) {
+      return Boolean(
+        r &&
+        r.width >= 160 &&
+        r.height >= Math.max(180, vh * 0.35) &&
+        r.left >= 120 &&
+        r.right >= vw - 56 &&
+        r.width <= vw - 140
+      );
+    }
+
+    function expandToOuterRightPaneLeft(el, baseRect, vw, inputBox) {
+      let bestLeft = baseRect.left;
+      let cur = el && el.parentElement;
+      for (let i = 0; i < 6 && cur && cur !== document.body && cur !== document.documentElement; i++) {
+        if (inputBox && typeof cur.contains === 'function' && cur.contains(inputBox)) break;
+        const pr = cur.getBoundingClientRect();
+        if (!pr || pr.width > vw * 0.88 || pr.left < 100 || (baseRect.left - pr.left) > 36) break;
+        if (pr.right >= vw - 48 && pr.left < bestLeft) bestLeft = pr.left;
+        cur = cur.parentElement;
+      }
+      return bestLeft;
+    }
+
+    function isSidePaneElVisible(el) {
+      try {
+        if (!el || !el.isConnected) return false;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return false;
+        const cs = getComputedStyle(el);
+        return cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0';
+      } catch {
+        return false;
+      }
+    }
+
+    function isOwnHudNode(el) {
+      if (!el || typeof el.closest !== 'function') return false;
+      return Boolean(
+        el.closest('#' + IDS.petRoot) ||
+        el.closest('#' + IDS.modal) ||
+        el.closest('#' + IDS.dailyModal) ||
+        el.closest('#' + IDS.stats)
+      );
+    }
+
+    function detectRightSidePane(vw, vh) {
+      if (hud.prefs.avoidSidePane === false) {
+        return { active: false, left: vw, inset: 0 };
+      }
+      let bestLeft = Infinity;
+      const inputBox = (() => {
+        try { return document.querySelector('[data-testid="agent-input-box"]'); } catch { return null; }
+      })();
+
+      // Signal 1: explicit browser-hole / sidecar / webview / side-pane elements
+      try {
+        const els = document.querySelectorAll(
+          '[data-browser-hole]:not([data-browser-hole="false"]), ' +
+          '[data-testid="sidecar-iframe-slot"][data-visible="true"], ' +
+          '[data-testid="sidecar-iframe-slot"], ' +
+          'webview, ' +
+          'iframe[src^="sidecar://"], ' +
+          '[data-testid*="aux-pane" i], ' +
+          '[data-testid*="side-pane" i], ' +
+          '[data-testid*="right-pane" i], ' +
+          '[data-testid*="browser-pane" i]'
+        );
+        for (const el of els) {
+          if (!el || isOwnHudNode(el)) continue;
+          if (el.getAttribute && (el.getAttribute('data-visible') === 'false' || el.getAttribute('aria-hidden') === 'true')) continue;
+          if (!isSidePaneElVisible(el)) continue;
+          const r = el.getBoundingClientRect();
+          if (isSidePaneCandidateRect(r, vw, vh)) {
+            const outerLeft = expandToOuterRightPaneLeft(el, r, vw, inputBox);
+            if (outerLeft < bestLeft) bestLeft = outerLeft;
+          }
+        }
+      } catch {}
+
+      // Signal 2: universal split-pane geometry anchored on agent-input-box's right-hand sibling
+      try {
+        if (inputBox) {
+          let child = inputBox;
+          for (let i = 0; i < 16 && child && child.parentElement && child.parentElement !== document.documentElement; i++) {
+            const parent = child.parentElement;
+            const parentRect = parent.getBoundingClientRect();
+            const childRect = child.getBoundingClientRect();
+            if (parentRect && childRect && parentRect.right >= vw - 48 && childRect.right < vw - 160 && childRect.height >= vh * 0.45) {
+              const siblings = parent.children || [];
+              let foundSibling = false;
+              for (let j = 0; j < siblings.length; j++) {
+                const sib = siblings[j];
+                if (!sib || sib === child || isOwnHudNode(sib)) continue;
+                if (sib.getAttribute && (sib.getAttribute('data-visible') === 'false' || sib.getAttribute('aria-hidden') === 'true')) continue;
+                if (!isSidePaneElVisible(sib)) continue;
+                const sibRect = sib.getBoundingClientRect();
+                if (sibRect && sibRect.left >= childRect.right - 12 && isSidePaneCandidateRect(sibRect, vw, vh)) {
+                  const paneEdge = childRect.right <= sibRect.left ? childRect.right : sibRect.left;
+                  if (paneEdge < bestLeft) bestLeft = paneEdge;
+                  foundSibling = true;
+                }
+              }
+              if (foundSibling) break;
+            }
+            if (parent === document.body) break;
+            child = parent;
+          }
+        }
+      } catch {}
+
+      // Signal 3: authoritative native Electron WebContentsView bounds from main process
+      try {
+        const ns = hud.nativeSidePane;
+        if (ns && ns.active && Number.isFinite(Number(ns.left)) && Number(ns.left) >= 120 && Number(ns.left) < vw - 140) {
+          const nativeOuterLeft = Math.max(120, Number(ns.left) - 8);
+          if (nativeOuterLeft < bestLeft) bestLeft = nativeOuterLeft;
+        }
+      } catch {}
+
+      if (Number.isFinite(bestLeft) && bestLeft < vw - 140) {
+        return { active: true, left: Math.round(bestLeft), inset: Math.max(0, Math.round(vw - bestLeft)) };
+      }
+      return { active: false, left: vw, inset: 0 };
+    }
+
+    function getRightEdgeInset(vwArg, vhArg, sizeArg, sideInfoArg) {
+      const vw = Math.max(200, vwArg || window.innerWidth || 1280);
+      const vh = Math.max(200, vhArg || window.innerHeight || 800);
+      const sz = sizeArg || hud.prefs.size || 112;
+      const side = sideInfoArg || detectRightSidePane(vw, vh);
+      const scroll = getScrollbarInset();
+      if (side.active) {
+        return Math.min(side.inset + (scroll > 0 ? scroll : 4), Math.max(0, vw - sz));
+      }
+      return scroll;
+    }
+
+    function anchorToLeftTop(anchor, size, sideInfoArg) {
       const vw = Math.max(200, window.innerWidth || 1280);
       const vh = Math.max(200, window.innerHeight || 800);
       const a = anchor || { v: 2, hAnchor: 'right', hDist: 0, vAnchor: 'bottom', vDist: 0 };
@@ -1671,36 +2266,57 @@
       const maxTop = Math.max(0, vh - size);
       const hDist = Math.min(Math.max(0, Number(a.hDist) || 0), maxLeft);
       const vDist = Math.min(Math.max(0, Number(a.vDist) || 0), maxTop);
+      if (a.hAnchor === 'left') {
+        return {
+          left: hDist,
+          top: a.vAnchor === 'top' ? vDist : Math.max(0, vh - size - vDist)
+        };
+      }
+      const effHDist = Math.min(Math.max(hDist, getRightEdgeInset(vw, vh, size, sideInfoArg)), maxLeft);
       return {
-        left: a.hAnchor === 'left' ? hDist : Math.max(0, vw - size - hDist),
+        left: Math.max(0, vw - size - effHDist),
         top: a.vAnchor === 'top' ? vDist : Math.max(0, vh - size - vDist)
       };
     }
 
-    function updateOrientationClasses(left, top, size) {
+    function updateOrientationClasses(left, top, size, sideInfoArg) {
       const root = document.getElementById(IDS.petRoot);
       if (!root) return;
       const vw = Math.max(200, window.innerWidth || 1280);
       const vh = Math.max(200, window.innerHeight || 800);
+      const sideInfo = sideInfoArg || detectRightSidePane(vw, vh);
       const cx = left + size / 2;
       const cy = top + size / 2;
-      root.classList.toggle('is-left', cx < vw * 0.5);
+      const isDragging = root.classList.contains('is-dragging');
+      let isLeft;
+      if (!isDragging && sideInfo && sideInfo.active && hud.prefs.anchor && hud.prefs.anchor.hAnchor === 'right' && (left + size) >= 240) {
+        isLeft = false;
+      } else {
+        const effVw = (sideInfo && sideInfo.active) ? Math.max(size + 40, sideInfo.left) : vw;
+        isLeft = cx < effVw * 0.5;
+      }
+      root.classList.toggle('is-left', isLeft);
       root.classList.toggle('is-top', cy < vh * 0.42);
     }
 
-    function setPetLeftTop(left, top) {
+    function setPetLeftTop(left, top, opts) {
       const root = document.getElementById(IDS.petRoot);
       if (!root) return;
       const sz = hud.prefs.size || 112;
       const vw = Math.max(200, window.innerWidth || 1280);
       const vh = Math.max(200, window.innerHeight || 800);
-      const clampedL = Math.min(Math.max(0, Math.round(left)), Math.max(0, vw - sz));
+      const sideInfo = detectRightSidePane(vw, vh);
+      const allowOver = Boolean(opts && opts.allowOverSidePane);
+      const maxLeft = allowOver
+        ? Math.max(0, vw - sz)
+        : Math.max(0, vw - sz - getRightEdgeInset(vw, vh, sz, sideInfo));
+      const clampedL = Math.min(Math.max(0, Math.round(left)), maxLeft);
       const clampedT = Math.min(Math.max(0, Math.round(top)), Math.max(0, vh - sz));
       root.style.left = `${clampedL}px`;
       root.style.top = `${clampedT}px`;
       root.style.right = 'auto';
       root.style.bottom = 'auto';
-      updateOrientationClasses(clampedL, clampedT, sz);
+      updateOrientationClasses(clampedL, clampedT, sz, sideInfo);
       return { left: clampedL, top: clampedT };
     }
 
@@ -1714,7 +2330,11 @@
       root.style.setProperty('--gn-bubble-scale', String(bs));
       root.style.setProperty('--gn-bubble-font-scale', String(bfs));
       root.style.opacity = String(Math.max(0.35, Math.min(1, Number(hud.prefs.opacity) ?? 1)));
-      const pos = anchorToLeftTop(hud.prefs.anchor, sz);
+      const vw = Math.max(200, window.innerWidth || 1280);
+      const vh = Math.max(200, window.innerHeight || 800);
+      const sideInfo = detectRightSidePane(vw, vh);
+      hud.lastSidePaneInset = sideInfo.inset;
+      const pos = anchorToLeftTop(hud.prefs.anchor, sz, sideInfo);
       setPetLeftTop(pos.left, pos.top);
     }
 
@@ -2278,30 +2898,44 @@
         const { conv, activeGrp, fiveH, weekly } = getQuotaMetrics();
         if (hud.bubbleStage === 1) {
           const grpShort = activeGrp ? String(activeGrp.label || 'Gemini').replace(/\s*models?\s*/gi, '').trim() : 'Gemini';
-          if (hud.prefs.bubbleStyle === 'text') {
-            const rem5 = fiveH && typeof fiveH.remainingPct === 'number' ? fiveH.remainingPct : null;
-            const remCol = rem5 !== null ? pctColor(rem5, true) : '#3b4b8c';
-            const heroStr = rem5 !== null ? `剩 ${rem5}%` : (conv && conv.contextPct !== null ? `${conv.contextPct}%` : '同步中…');
-            const reset5Compact = fiveH ? fmtResetCompact(fiveH.resetMs || fiveH.resetAtIso || fiveH.resetAtMs) : '';
-            const reset5Label = fiveH ? fmtResetLabel(fiveH.resetMs || fiveH.resetAtIso || fiveH.resetAtMs, '5h') : '';
-            const resetWeekCompact = weekly ? fmtResetCompact(weekly.resetMs || weekly.resetAtIso || weekly.resetAtMs) : '';
-            const weekResetSuffix = (resetWeekCompact && resetWeekCompact !== reset5Compact)
-              ? ` (${resetWeekCompact})`
+          if (hud.prefs.bubbleStyle !== 'bars') {
+            const rem5 = fiveH && typeof fiveH.remainingPct === 'number' ? Math.max(0, Math.min(100, fiveH.remainingPct)) : null;
+            const remWeek = weekly && typeof weekly.remainingPct === 'number' ? Math.max(0, Math.min(100, weekly.remainingPct)) : null;
+            let heroGrad = 'linear-gradient(135deg, #4338ca, #6366f1)';
+            let heroGlow = 'rgba(99, 102, 241, 0.22)';
+            let heroSolid = '#4338ca';
+            if (rem5 !== null) {
+              if (rem5 <= 15) {
+                heroGrad = 'linear-gradient(135deg, #dc2626, #f43f5e)';
+                heroGlow = 'rgba(239, 68, 68, 0.26)';
+                heroSolid = '#dc2626';
+              } else if (rem5 <= 35) {
+                heroGrad = 'linear-gradient(135deg, #d97706, #f59e0b)';
+                heroGlow = 'rgba(245, 158, 11, 0.26)';
+                heroSolid = '#d97706';
+              } else {
+                heroGrad = 'linear-gradient(135deg, #059669, #10b981 55%, #0d9488)';
+                heroGlow = 'rgba(16, 185, 129, 0.25)';
+                heroSolid = '#059669';
+              }
+            }
+            const heroHtml = rem5 !== null
+              ? `<div class="gn-th-q-hero" style="color:${heroSolid};--gn-hero-grad:${heroGrad};--gn-hero-glow:${heroGlow};"><span class="gn-th-q-prefix">剩</span><span class="gn-th-q-num">${esc(rem5)}</span><span class="gn-th-q-unit">%</span></div>`
+              : `<div class="gn-th-q-hero" style="color:${heroSolid};--gn-hero-grad:${heroGrad};--gn-hero-glow:${heroGlow};"><span class="gn-th-q-num" style="font-size:calc(20px * var(--gn-bubble-scale, 1) * var(--gn-bubble-font-scale, 1));">${esc(conv && conv.contextPct !== null ? `${conv.contextPct}%` : '同步中…')}</span></div>`;
+            const barHtml = rem5 !== null
+              ? `<div class="gn-th-q-bar"><div class="gn-th-q-bar-fill" style="width:${rem5}%;background:${heroGrad};"></div></div>`
               : '';
-            const weekStr = weekly && typeof weekly.remainingPct === 'number'
-              ? `周剩 ${weekly.remainingPct}%${weekResetSuffix}`
+            const weekCol = remWeek !== null ? pctColor(remWeek, true) : '#94a3b8';
+            const weekHtml = remWeek !== null
+              ? `<div class="gn-th-q-week"><span class="gn-th-q-dot" style="background:${weekCol};box-shadow:0 0 6px ${weekCol};"></span><span>周剩余</span><span class="gn-th-q-week-val">${esc(remWeek)}%</span></div>`
               : '';
-            const ctxStr = conv
-              ? `上下文 ${conv.contextPct ?? '?'}% (${fmtTok(conv.contextTokens)}/${conv.contextMaxTokens ? fmtTok(conv.contextMaxTokens) : '?'})`
-              : '暂无活跃对话';
-            const tokStr = conv ? `已用 ${fmtTok(conv.totalTokens)} tok` : '';
-            const subLine1 = [reset5Label, weekStr].filter(Boolean).join(' · ');
-            const subLine2 = [ctxStr, tokStr].filter(Boolean).join(' · ');
             return `
-              <div class="gn-th-label">${esc(grpShort)} 5h 额度</div>
-              <div class="gn-th-hero" style="color:${remCol};">${esc(heroStr)}</div>
-              ${subLine1 ? `<div class="gn-th-sub">${esc(subLine1)}</div>` : ''}
-              <div class="gn-th-sub">${esc(subLine2)}</div>
+              <div class="gn-th-quota-card">
+                <div class="gn-th-q-eyebrow"><span class="gn-th-q-star">✦</span><span>${esc(grpShort)} 5h 额度</span></div>
+                ${heroHtml}
+                ${barHtml}
+                ${weekHtml}
+              </div>
             `;
           }
 
@@ -2539,6 +3173,8 @@
       const conv = hud.state && hud.state.conv;
       const quota = hud.state && hud.state.quota;
       const planName = (hud.state && hud.state.plan && hud.state.plan.planName) || '';
+      const activeEmail = (hud.state && hud.state.plan && hud.state.plan.email) || '';
+      const otherAccounts = getOtherRememberedAccounts();
       const groups = (quota && Array.isArray(quota.groups)) ? quota.groups : [];
       const pose = computePetPose();
       const poseInfo = pose === 'wait'
@@ -2574,9 +3210,9 @@
           if (idx === 0) {
             return `
               <div style="margin-bottom:6px;">
-                <div style="font-size:11px;font-weight:700;margin-bottom:4px;display:flex;justify-content:space-between;">
+                <div style="font-size:11px;font-weight:700;margin-bottom:4px;display:flex;justify-content:space-between;gap:6px;">
                   <span>${esc(shortLbl)}</span>
-                  ${planName ? `<span style="font-size:10px;opacity:.7;">${esc(planName)}</span>` : ''}
+                  ${planName ? `<span style="font-size:10px;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(activeEmail)}">${esc(planName)}</span>` : (activeEmail ? `<span style="font-size:10px;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(activeEmail)}">${esc(activeEmail)}</span>` : '')}
                 </div>
                 ${buckets.map((b) => {
                   const rem = typeof b.remainingPct === 'number' ? b.remainingPct : 0;
@@ -2613,37 +3249,37 @@
       const html = `
         <div class="gn-card-head">
           <div class="gn-card-title">
-            <span>✦ Gemini 猫娘</span>
+            ${ICONS.sparkle}<span>Gemini 猫娘</span>
             <span class="gn-state-tag ${poseInfo.cls}">${poseInfo.txt}</span>
           </div>
-          <div style="display:flex;align-items:center;gap:6px;min-width:0;">
-            <span class="gn-mono" style="font-size:10px;opacity:.75;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc((conv && conv.modelLabel) || '待命')}</span>
-            <button type="button" class="gn-chip" data-gn-pet="close-panel" title="关闭" style="padding:1px 6px;">×</button>
+          <div style="display:flex;align-items:center;gap:4px;min-width:0;">
+            <span class="gn-mono" style="font-size:10px;color:var(--muted-foreground,#8e8e93);max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc((conv && conv.modelLabel) || '待命')}</span>
+            <button type="button" class="gn-icon-btn" data-gn-pet="close-panel" title="关闭">${ICONS.close}</button>
           </div>
         </div>
 
         <div class="gn-card-sec">
           <div class="gn-card-sec-title">
-            <span>🧠 上下文长度</span>
-            <span class="gn-mono" style="color:${conv ? ctxCol : 'inherit'};font-weight:700;">
+            <span class="gn-ico-label">${ICONS.layers}<span>上下文长度</span></span>
+            <span class="gn-mono" style="color:${conv ? ctxCol : 'inherit'};font-weight:600;">
               ${conv ? `${fmtTok(ctxTok)} / ${ctxMax ? fmtTok(ctxMax) : '?'} (${ctxPct}%)` : '暂无活跃对话'}
             </span>
           </div>
-          <div class="gn-bar-track" style="height:7px;">
+          <div class="gn-bar-track" style="height:4px;">
             <div class="gn-bar-fill" style="width:${conv ? Math.max(2, ctxPct) : 0}%;background:${ctxCol};"></div>
           </div>
           ${conv ? `
             <div class="gn-sub-breakdown">
               ${srvGroups.slice(0, 3).map((g) => `<span>${esc(g.name.replace('System Prompt', '系统').replace('Chat Messages', '对话').replace('Tools', '工具'))}: ${fmtTok(g.numTokens)}</span>`).join('')}
-              ${conv.compactions > 0 ? `<span style="color:#f59e0b;font-weight:700;">压缩 ${conv.compactions}次</span>` : ''}
+              ${conv.compactions > 0 ? `<span style="color:#f59e0b;font-weight:600;">压缩 ${conv.compactions}次</span>` : ''}
             </div>
           ` : ''}
         </div>
 
         <div class="gn-card-sec">
           <div class="gn-card-sec-title">
-            <span>📊 本对话已使用 Token</span>
-            <span class="gn-mono">${conv ? `${conv.rounds || 0}轮 ${conv.steps || 0}步${conv.tokPerSec > 0 ? ` · ${conv.tokPerSec} tok/s` : ''}` : '新对话'}</span>
+            <span class="gn-ico-label">${ICONS.activity}<span>本对话已使用 Token</span></span>
+            <span class="gn-mono" title="${conv ? esc([conv.ttftMs > 0 ? `TTFT ${(conv.ttftMs / 1000).toFixed(1)}s` : '', conv.effectiveTokPerSec > 0 ? `含首字综合 ${conv.effectiveTokPerSec} tok/s` : ''].filter(Boolean).join(' · ')) : ''}">${conv ? `${conv.rounds || 0}轮 ${conv.steps || 0}步${conv.tokPerSec > 0 ? ` · ${conv.tokPerSec} tok/s` : ''}` : '新对话'}</span>
           </div>
           ${conv ? `
             <div class="gn-kv-grid">
@@ -2651,9 +3287,9 @@
                 <div class="gn-kv-k">累计总 Token</div>
                 <div class="gn-kv-v gn-mono">${fmtTok(conv.totalTokens)} tok</div>
               </div>
-              <div class="gn-kv">
+              <div class="gn-kv" title="${esc([conv.activeCacheHitPct != null ? `当前窗口 ${conv.activeCacheHitPct}%` : '', conv.latestCacheHitPct != null ? `最近一步 ${conv.latestCacheHitPct}%` : '', conv.cumulativeCacheHitPct != null ? `全程 ${conv.cumulativeCacheHitPct}%` : ''].filter(Boolean).join(' · '))}">
                 <div class="gn-kv-k">缓存命中率</div>
-                <div class="gn-kv-v gn-mono" style="color:#38bdf8;">${hitStr}</div>
+                <div class="gn-kv-v gn-mono" style="color:#60a5fa;">${hitStr}${(conv.latestCacheHitPct != null && Math.abs(conv.latestCacheHitPct - (conv.cacheHitPct ?? 0)) >= 2) ? `<span style="font-size:9.5px;font-weight:400;color:var(--muted-foreground,#8e8e93);margin-left:4px;">最新 ${conv.latestCacheHitPct}%</span>` : ''}</div>
               </div>
             </div>
             <div class="gn-sub-breakdown gn-mono">
@@ -2666,17 +3302,57 @@
 
         <div class="gn-card-sec">
           <div class="gn-card-sec-title">
-            <span>⚡ 模型剩余额度</span>
+            <span class="gn-ico-label">${ICONS.zap}<span>模型剩余额度</span></span>
             <span style="font-size:10px;opacity:.65;">已被戳 ${hud.prefs.patCount || 0} 次</span>
           </div>
           ${quotaHtml}
+          ${otherAccounts.length > 0 ? `
+            <div class="gn-other-accounts">
+              <div class="gn-other-accounts-title gn-ico-label">${ICONS.users}<span>已记住的其他账号 (${otherAccounts.length})</span></div>
+              ${otherAccounts.map((acc) => {
+                const ago = fmtRelativeAgo(acc.updatedAtMs);
+                const accGroups = Array.isArray(acc.groups) ? acc.groups : [];
+                return `
+                  <div class="gn-other-acc-card">
+                    <div class="gn-other-acc-head">
+                      <span class="gn-other-acc-email" title="${esc(acc.email)}${acc.planName ? ' · ' + esc(acc.planName) : ''}">${esc(acc.email)}</span>
+                      <span style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                        ${acc.planName ? `<span style="font-size:9.5px;opacity:.65;">${esc(acc.planName)}</span>` : ''}
+                        ${ago ? `<span style="font-size:9.5px;opacity:.55;">${esc(ago)}</span>` : ''}
+                        <button type="button" class="gn-del-btn" data-gn-forget-account="${esc(acc.email)}" title="移除此账号记录">×</button>
+                      </span>
+                    </div>
+                    ${accGroups.map((g) => {
+                      const shortLbl = String(g.label || 'Quota').replace(/\s*models?\s*/gi, '').trim();
+                      const buckets = Array.isArray(g.buckets) ? g.buckets : [];
+                      return buckets.map((b) => {
+                        const rem = typeof b.remainingPct === 'number' ? b.remainingPct : null;
+                        if (rem === null) return '';
+                        const winShort = b.windowKind === '5h' || b.windowLabel === '5-hour'
+                          ? '5h'
+                          : (b.windowKind === 'weekly' || b.windowLabel === 'Weekly' ? '周' : (b.windowLabel || ''));
+                        const st = fmtAccountResetStatus(b.resetMs || b.resetAtMs || b.resetAtIso);
+                        const col = st.expired ? '#10b981' : pctColor(rem, true);
+                        return `
+                          <div class="gn-other-acc-row">
+                            <span style="opacity:.82;white-space:nowrap;">${esc(shortLbl)} ${esc(winShort)}</span>
+                            <span class="gn-mono" style="color:${col};text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                              剩 ${rem}%${st.text ? ` · <span class="${st.expired ? 'gn-reset-expired' : ''}">${esc(st.text)}</span>` : ''}
+                            </span>
+                          </div>`;
+                      }).join('');
+                    }).join('')}
+                  </div>`;
+              }).join('')}
+            </div>
+          ` : ''}
         </div>
 
         <div class="gn-card-actions">
-          <button type="button" class="gn-btn gn-btn-primary" data-gn-pet="open-observer">🔍 上下文观察窗口</button>
-          <button type="button" class="gn-btn" data-gn-pet="refresh">🔄 刷新</button>
-          <button type="button" class="gn-btn" data-gn-pet="open-settings">⚙️ 挂件设置</button>
-          <button type="button" class="gn-btn" style="flex:0 0 100%;width:100%;" data-gn-pet="open-daily-tokens">📅 每日 Token 统计</button>
+          <button type="button" class="gn-btn gn-btn-primary" data-gn-pet="open-observer">${ICONS.search}<span>上下文观察窗口</span></button>
+          <button type="button" class="gn-btn" data-gn-pet="refresh">${ICONS.refresh}<span>刷新</span></button>
+          <button type="button" class="gn-btn" data-gn-pet="open-settings">${ICONS.settings}<span>挂件设置</span></button>
+          <button type="button" class="gn-btn" style="flex:0 0 100%;width:100%;" data-gn-pet="open-daily-tokens">${ICONS.calendar}<span>每日 Token 统计</span></button>
         </div>
       `;
 
@@ -2889,13 +3565,13 @@
       panel.innerHTML = `
         <div class="gn-card-head">
           <div class="gn-card-title">
-            <span>📅 每日 Token 统计</span>
+            ${ICONS.calendar}<span>每日 Token 统计</span>
             ${hud.dailyPanelLoading ? `<span class="gn-state-tag">同步中…</span>` : ''}
           </div>
-          <div style="display:flex;align-items:center;gap:5px;">
-            <button type="button" class="gn-chip" data-gn-pet="open-daily-modal" title="打开详细每日 Token 统计窗口" style="padding:1px 6px;">📊 详情</button>
-            <button type="button" class="gn-chip" data-gn-pet="refresh-daily" title="刷新" style="padding:1px 6px;">🔄</button>
-            <button type="button" class="gn-chip" data-gn-pet="close-panel" title="关闭" style="padding:1px 6px;">×</button>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button type="button" class="gn-chip" data-gn-pet="open-daily-modal" title="打开详细每日 Token 统计窗口" style="padding:2px 7px;">详情</button>
+            <button type="button" class="gn-icon-btn" data-gn-pet="refresh-daily" title="刷新">${ICONS.refresh}</button>
+            <button type="button" class="gn-icon-btn" data-gn-pet="close-panel" title="关闭">${ICONS.close}</button>
           </div>
         </div>
 
@@ -2968,9 +3644,17 @@
       const curSet = hud.prefs.soundSet || 'boing';
       const a = hud.prefs.anchor || { hAnchor: 'right', vAnchor: 'bottom' };
       const curCorner = `${a.vAnchor}-${a.hAnchor}`;
-      const customLabel = hud.customAudio && hud.customAudio.name
-        ? hud.customAudio.name
-        : (hud.prefs.customAudioPath ? hud.prefs.customAudioPath.split(/[\\/]/).pop() : '未选择');
+      const csMap = hud.customSounds || {};
+      const csPaths = hud.prefs.customSounds || {};
+      const csNames = hud.prefs.customSoundNames || {};
+      const soundSlotsMeta = [
+        ['press', '点下音效'],
+        ['release', '松开音效'],
+        ['complete', '完成提示音'],
+        ['review', '审核提醒音']
+      ];
+      const hasAnyCustomSound = soundSlotsMeta.some(([k]) => Boolean((csMap[k] && csMap[k].b64) || csPaths[k] || (k === 'release' && hud.prefs.customAudioPath)));
+      const curScrollbarMargin = Math.max(6, Math.min(48, Math.round(Number(hud.prefs.scrollbarMargin) || 16)));
       const customDialogues = Array.isArray(hud.prefs.customDialogues) ? hud.prefs.customDialogues : [];
       const cf = hud.prefs.customFrames || {};
       const hasCustomFrame = Boolean(cf.idle || cf.eat || cf.xd || cf.grin || cf.wait);
@@ -2985,10 +3669,11 @@
         <div class="gn-card-head">
           <div style="display:flex;align-items:center;gap:6px;">
             <button type="button" class="gn-chip" data-gn-pet="back-card" title="返回信息卡片">← 返回</button>
-            <span class="gn-card-title">✦ 挂件设置</span>
+            <span class="gn-card-title">${ICONS.settings}<span>挂件设置</span></span>
           </div>
-          <button type="button" class="gn-chip" data-gn-pet="close-panel" title="关闭">×</button>
+          <button type="button" class="gn-icon-btn" data-gn-pet="close-panel" title="关闭">${ICONS.close}</button>
         </div>
+        ${hud.settingsNotice ? `<div style="margin:6px 0 2px;padding:5px 8px;border-radius:6px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.38);color:#f59e0b;font-size:10.5px;line-height:1.35;">${esc(hud.settingsNotice)}</div>` : ''}
 
         <div class="gn-set-row" style="border-top:0;padding-top:4px;">
           <div class="gn-set-label"><span>📏 挂件大小</span><span class="gn-mono" data-gn-val="size">${curSize}px</span></div>
@@ -3043,12 +3728,20 @@
         </div>
 
         <div class="gn-set-row">
-          <div class="gn-set-label"><span>📊 气泡显示样式</span><span style="font-size:10px;opacity:.65;">${hud.prefs.bubbleStyle === 'text' ? '文字描述' : '进度条'}</span></div>
+          <div class="gn-set-label"><span>📊 气泡显示样式</span><span style="font-size:10px;opacity:.65;">${hud.prefs.bubbleStyle === 'bars' ? '进度条' : '文字描述'}</span></div>
           <div class="gn-chip-row">
             ${[
-              ['bars', '进度条'],
-              ['text', '文字描述']
-            ].map(([st, lbl]) => `<button type="button" class="gn-chip ${(hud.prefs.bubbleStyle || 'bars') === st ? 'is-active' : ''}" data-gn-bubble-style="${st}">${lbl}</button>`).join('')}
+              ['text', '文字描述'],
+              ['bars', '进度条']
+            ].map(([st, lbl]) => `<button type="button" class="gn-chip ${(hud.prefs.bubbleStyle || 'text') === st ? 'is-active' : ''}" data-gn-bubble-style="${st}">${lbl}</button>`).join('')}
+          </div>
+        </div>
+
+        <div class="gn-set-row">
+          <div class="gn-set-label"><span>↗ 快捷打开观察台</span></div>
+          <div class="gn-chip-row">
+            <button type="button" class="gn-chip ${hud.prefs.pinObserverToolbar ? 'is-active' : ''}" data-gn-pet="toggle-pin-toolbar" title="固定观察台图标到顶部栏">固定顶部栏图标</button>
+            <button type="button" class="gn-chip ${(hud.prefs.openSidecarShortcut === 'middle-click' || hud.prefs.openSidecarShortcut === 'both') ? 'is-active' : ''}" data-gn-pet="toggle-middle-sidecar" title="鼠标中键点击猫娘快速打开/关闭侧边观察台">中键快捷打开</button>
           </div>
         </div>
 
@@ -3129,10 +3822,36 @@
           <div class="gn-set-label"><span style="font-size:10.5px;opacity:.8;">音量</span><span class="gn-mono" data-gn-val="volume">${curVol}%</span></div>
           <input type="range" class="gn-range" min="0" max="100" step="5" value="${curVol}" data-gn-range="volume" />
           <div class="gn-card-actions" style="margin-top:6px;">
-            <button type="button" class="gn-btn" data-gn-pet="test-sound">▶ 试听</button>
-            <button type="button" class="gn-btn" data-gn-pet="pick-audio">🎵 选本地音频</button>
+            <button type="button" class="gn-btn" data-gn-pet="test-sound">▶ 试听当前戳音</button>
           </div>
-          ${curSet === 'custom' ? `<div style="font-size:10px;opacity:.75;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">当前自定义: ${esc(customLabel)}</div>` : ''}
+          <div class="gn-set-label" style="margin-top:8px;">
+            <span style="font-size:10.5px;opacity:.88;">🎵 自定义各场景音效</span>
+            ${hasAnyCustomSound ? `<button type="button" class="gn-chip" data-gn-pet="reset-audio-all">↺ 全部恢复默认</button>` : `<span style="font-size:9.5px;opacity:.6;">支持 wav/mp3/ogg 等</span>`}
+          </div>
+          <div class="gn-sound-list">
+            ${soundSlotsMeta.map(([slot, label]) => {
+              const asset = csMap[slot];
+              const pathStr = csPaths[slot] || (slot === 'release' ? hud.prefs.customAudioPath : '');
+              const isSet = Boolean((asset && asset.b64) || pathStr);
+              const fileLabel = isSet
+                ? ((asset && asset.name) || csNames[slot] || String(pathStr).split(/[\\/]/).pop() || '已设置')
+                : '默认';
+              return `
+                <div class="gn-sound-item">
+                  <div class="gn-sound-meta">
+                    <span style="white-space:nowrap;font-weight:600;">${label}</span>
+                    <span class="gn-sound-name" title="${esc(fileLabel)}">${esc(fileLabel)}</span>
+                  </div>
+                  <div class="gn-sound-actions">
+                    <button type="button" class="gn-chip ${isSet ? 'is-active' : ''}" data-gn-pick-audio="${slot}">选择</button>
+                    <button type="button" class="gn-chip" data-gn-test-audio="${slot}" title="试听${label}">▶</button>
+                    ${isSet ? `<button type="button" class="gn-del-btn" data-gn-reset-audio="${slot}" title="恢复默认${label}">×</button>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div style="font-size:9.5px;opacity:.6;margin-top:4px;">点下/松开音在「自定义」声音包生效；完成/审核音设置后全局生效</div>
         </div>
 
         <div class="gn-set-row">
@@ -3172,8 +3891,37 @@
               ['top-left', '左上角']
             ].map(([k, lbl]) => `<button type="button" class="gn-chip ${curCorner === k ? 'is-active' : ''}" data-gn-corner="${k}">${lbl}</button>`).join('')}
           </div>
+          <div class="gn-set-label" style="margin-top:8px;">
+            <span>📐 避让右侧边栏</span>
+            <button type="button" class="gn-chip ${hud.prefs.avoidSidePane !== false ? 'is-active' : ''}" data-gn-pet="toggle-avoid-side-pane">${hud.prefs.avoidSidePane !== false ? '已开启' : '已关闭'}</button>
+          </div>
+          ${hud.prefs.avoidSidePane !== false ? `<div class="gn-set-hint" style="font-size:10px;opacity:.7;margin-top:2px;">打开浏览器/侧边栏时自动左移至对话区边缘，避免互相遮挡</div>` : ''}
+          <div class="gn-set-label" style="margin-top:8px;">
+            <span>↔️ 避让右侧滚动条</span>
+            <button type="button" class="gn-chip ${hud.prefs.avoidScrollbar ? 'is-active' : ''}" data-gn-pet="toggle-avoid-scrollbar">${hud.prefs.avoidScrollbar ? '已开启' : '已关闭'}</button>
+          </div>
+          ${hud.prefs.avoidScrollbar ? `
+            <div class="gn-set-label" style="margin-top:4px;"><span style="font-size:10.5px;opacity:.8;">右侧留白距离</span><span class="gn-mono" data-gn-val="scrollbarMargin">${curScrollbarMargin}px</span></div>
+            <input type="range" class="gn-range" min="6" max="48" step="2" value="${curScrollbarMargin}" data-gn-range="scrollbarMargin" />
+          ` : ''}
         </div>
       `;
+    }
+
+    function showSettingsNotice(msg) {
+      if (hud.settingsNoticeTimer) {
+        clearTimeout(hud.settingsNoticeTimer);
+        hud.settingsNoticeTimer = null;
+      }
+      hud.settingsNotice = String(msg || '').slice(0, 140);
+      if (hud.panelMode === 'settings') renderSettingsPanel();
+      if (hud.settingsNotice) {
+        hud.settingsNoticeTimer = setTimeout(() => {
+          hud.settingsNoticeTimer = null;
+          hud.settingsNotice = '';
+          if (hud.panelMode === 'settings') renderSettingsPanel();
+        }, 4500);
+      }
     }
 
     function applyBuiltinSkinFrames(skinId) {
@@ -3240,9 +3988,24 @@
         <div class="gn-stage">
           <div class="gn-thought-wrap">
             <svg class="gn-thought-svg" viewBox="0 0 222 152" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <ellipse cx="111" cy="57" rx="102" ry="50" fill="#ffffff" fill-opacity="0.96" stroke="#293978" stroke-width="2" />
-              <ellipse cx="150" cy="116" rx="11" ry="7.5" fill="#ffffff" fill-opacity="0.96" stroke="#293978" stroke-width="1.6" />
-              <ellipse cx="168" cy="134" rx="7" ry="5" fill="#ffffff" fill-opacity="0.96" stroke="#293978" stroke-width="1.5" />
+              <defs>
+                <linearGradient id="gn-th-fill" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff" />
+                  <stop offset="68%" stop-color="#fafbff" />
+                  <stop offset="100%" stop-color="#eef2ff" />
+                </linearGradient>
+                <linearGradient id="gn-th-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#6366f1" />
+                  <stop offset="50%" stop-color="#3730a3" />
+                  <stop offset="100%" stop-color="#4f46e5" />
+                </linearGradient>
+              </defs>
+              <ellipse class="gn-th-outline" cx="111" cy="57" rx="102" ry="50" fill="url(#gn-th-fill)" stroke="url(#gn-th-stroke)" stroke-width="2" />
+              <ellipse cx="111" cy="57" rx="99.5" ry="47.5" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="1.2" />
+              <path class="gn-th-sparkle" d="M36 28 Q36 33 41 33 Q36 33 36 38 Q36 33 31 33 Q36 33 36 28 Z" fill="#a5b4fc" opacity="0.6" />
+              <path class="gn-th-sparkle" d="M188 73 Q188 77 192 77 Q188 77 188 81 Q188 77 184 77 Q188 77 188 73 Z" fill="#c4b5fd" opacity="0.55" />
+              <ellipse class="gn-th-outline" cx="150" cy="116" rx="11" ry="7.5" fill="url(#gn-th-fill)" stroke="url(#gn-th-stroke)" stroke-width="1.6" />
+              <ellipse class="gn-th-outline" cx="168" cy="134" rx="7" ry="5" fill="url(#gn-th-fill)" stroke="url(#gn-th-stroke)" stroke-width="1.5" />
             </svg>
             <div class="gn-thought-hit"></div>
           </div>
@@ -3500,8 +4263,6 @@
 
       function findPluginsSubmenuObserverItem() {
         try {
-          // Exact Antigravity renderer selector from xOd:
-          // [data-testid="plugins-submenu-item"][data-sidecar-id*="gemini-neko-cockpit"]
           const bySidecarId = document.querySelectorAll(
             '[data-testid="plugins-submenu-item"][data-sidecar-id*="gemini-neko-cockpit" i], ' +
             '[data-testid="plugins-submenu-item"][data-sidecar-id*="neko-cockpit" i]'
@@ -3536,14 +4297,11 @@
       }
 
       async function tryOpenViaExactPluginsMenus(seq) {
-        // 0) If plugins submenu is already open, click the exact item immediately
         const alreadyVisibleItem = findPluginsSubmenuObserverItem();
         if (alreadyVisibleItem) {
           return clickObserverSubmenuItem(alreadyVisibleItem, null, false);
         }
 
-        // 1) Exact Titlebar More Actions ("⋮") -> Plugins Submenu ("plugins-submenu-trigger") -> observer item
-        // Works on Home screen, Swarm, Conversation, and after closing the tab.
         const moreBtns = Array.from(document.querySelectorAll('[data-testid="titlebar-more-actions"]'))
           .filter((el) => !isInsideOwnHud(el) && isElementVisible(el));
         for (const moreBtn of moreBtns) {
@@ -3604,7 +4362,6 @@
           await waitMs(45);
         }
 
-        // 2) Exact Aux Pane New-Tab / Overview-Panel Plugins triggers (ONLY if already visible on screen)
         const directTriggers = Array.from(
           document.querySelectorAll('[data-testid="new-tab-card-extensions"], [data-testid="overview-panel-row-plugins"]')
         ).filter((el) => !isInsideOwnHud(el) && isElementVisible(el));
@@ -3649,13 +4406,11 @@
 
       async function openSidecarObserverPanel() {
         const seq = ++sidecarToggleSeq;
-        // Close any open pet card/bubble so toggling feels clean
         if (hud.panelMode) {
           hud.panelMode = '';
           syncPanelVisibility();
         }
 
-        // Case 1: Native sidecar observer iframe is currently visible -> toggle close
         const visibleFr = findVisibleObserverIframe();
         if (visibleFr) {
           const pinnedBtn = findPinnedTitlebarShortcut();
@@ -3672,14 +4427,11 @@
           return;
         }
 
-        // Case 2: Built-in fallback modal is currently open -> toggle close
         if (hud.modalOpen) {
           try { closeObserverModal(); } catch {}
           return;
         }
 
-        // Case 3: Closed -> try exact native Antigravity sidecar routes in order:
-        // 1) Pinned titlebar extension shortcut (if show_in_toolbar is enabled)
         const pinnedBtn = findPinnedTitlebarShortcut();
         if (pinnedBtn) {
           try { pinnedBtn.click(); } catch {}
@@ -3687,7 +4439,6 @@
           if (seq !== sidecarToggleSeq || findVisibleObserverIframe()) return;
         }
 
-        // 2) Existing inactive observer tab in aux pane
         const tabEl = findObserverTabControl();
         if (tabEl) {
           try { tabEl.click(); } catch {}
@@ -3695,7 +4446,6 @@
           if (seq !== sidecarToggleSeq || findVisibleObserverIframe()) return;
         }
 
-        // 3) Rendered sidecar:// chat pill in active conversation
         const pillEl = findRenderedSidecarChatPill();
         if (pillEl) {
           try { pillEl.click(); } catch {}
@@ -3703,17 +4453,12 @@
           if (seq !== sidecarToggleSeq || findVisibleObserverIframe()) return;
         }
 
-        // 4) Exact Antigravity plugins menus:
-        //    titlebar-more-actions -> plugins-submenu-trigger -> plugins-submenu-item[data-sidecar-id*="gemini-neko-cockpit"]
-        //    (works on Home screen, Swarm, Conversation, and after closing the tab)
         const openedFromMenu = await tryOpenViaExactPluginsMenus(seq);
         if (seq !== sidecarToggleSeq || openedFromMenu || findVisibleObserverIframe()) return;
 
-        // 5) Last-resort fallback: built-in modal observer window
         try { openObserverModal(); } catch {}
       }
 
-      const isCtrlShortcutEnabled = () => false;
       const isMiddleShortcutEnabled = () => {
         const mode = hud.prefs.openSidecarShortcut || 'off';
         return mode === 'middle-click' || mode === 'both';
@@ -3777,9 +4522,11 @@
           drag.moved = true;
           avatarBtn.classList.remove('is-pressed');
           root.classList.add('is-dragging');
+          hud.isDraggingPet = true;
+          syncNativeOverlayState();
         }
         if (!drag.moved) return;
-        setPetLeftTop(drag.ox + dx, drag.oy + dy);
+        setPetLeftTop(drag.ox + dx, drag.oy + dy, { allowOverSidePane: true });
       });
 
       function finishDragOrPoke(e, canceled) {
@@ -3788,8 +4535,14 @@
         drag = null;
         avatarBtn.classList.remove('is-pressed');
         root.classList.remove('is-dragging');
+        const wasDragging = Boolean(hud.isDraggingPet);
+        hud.isDraggingPet = false;
+        if (wasDragging) syncNativeOverlayState();
         try { avatarBtn.releasePointerCapture(e.pointerId); } catch {}
-        if (canceled) return;
+        if (canceled) {
+          if (wasDragging) applyPetPositionFromAnchor();
+          return;
+        }
 
         if (curDrag.openSidecar) {
           if (!curDrag.moved && Date.now() - curDrag.t < 750) {
@@ -3807,7 +4560,7 @@
           return;
         }
 
-        // Quarter-region edge snap flush to viewport border (0px on left/right/bottom)
+        // Quarter-region edge snap flush to viewport border (or chat-pane edge when side pane is open)
         const vw = Math.max(200, window.innerWidth || 1280);
         const vh = Math.max(200, window.innerHeight || 800);
         const sz = hud.prefs.size || 112;
@@ -3815,16 +4568,25 @@
         const cx = r.left + sz / 2;
         const cy = r.top + sz / 2;
 
+        const sideInfo = detectRightSidePane(vw, vh);
+        const effVw = sideInfo.active ? Math.max(200, sideInfo.left) : vw;
+        const rightInset = getRightEdgeInset(vw, vh, sz, sideInfo);
+        const snapRight = cx > effVw * 0.72;
+        const snapLeft = cx < effVw * 0.25;
         let targetL = r.left;
         let targetT = r.top;
-        if (cx < vw * 0.25) targetL = 0;
-        else if (cx > vw * 0.75) targetL = vw - sz;
+        if (snapLeft) targetL = 0;
+        else if (snapRight) targetL = Math.max(0, vw - sz - rightInset);
 
         if (cy < vh * 0.25) targetT = 36;
         else if (cy > vh * 0.75) targetT = vh - sz;
 
         const finalPos = setPetLeftTop(targetL, targetT) || { left: targetL, top: targetT };
         const newAnchor = computeAnchorFromRect(finalPos.left, finalPos.top, sz);
+        if (snapRight) {
+          newAnchor.hAnchor = 'right';
+          newAnchor.hDist = 0;
+        }
         savePrefsPatch({ anchor: newAnchor });
       }
 
@@ -3908,21 +4670,41 @@
           } else if (act === 'test-sound') {
             if (!hud.prefs.soundEnabled) savePrefsPatch({ soundEnabled: true });
             warmActiveSounds();
-            playPokeReleaseSound(false);
-          } else if (act === 'pick-audio') {
-            ipcRenderer.invoke('neko-hud:pick-audio').then((res) => {
+            if ((hud.prefs.soundSet || 'boing') === 'custom') {
+              const hasPress = Boolean(getCustomSoundAsset('press'));
+              const hasRelease = Boolean(getCustomSoundAsset('release'));
+              if (hasPress && hasRelease) {
+                playPressSound();
+                playPokeReleaseSound(false);
+              } else if (hasPress) {
+                playPressSound();
+              } else {
+                playPokeReleaseSound(false);
+              }
+            } else {
+              playPokeReleaseSound(false);
+            }
+          } else if (act === 'reset-audio-all') {
+            ipcRenderer.invoke('neko-hud:reset-audio', '').then((res) => {
               if (res && res.ok) {
                 if (res.prefs) hud.prefs = { ...hud.prefs, ...res.prefs };
-                if (res.customAudio) {
-                  hud.customAudio = res.customAudio;
-                  delete decodedAudio.custom;
-                  delete decodingAudio.custom;
-                  warmActiveSounds();
-                  playPokeReleaseSound(false);
+                if (res.customSounds) hud.customSounds = res.customSounds;
+                hud.customAudio = res.customAudio || null;
+                for (const k of ['custom', 'custom_press', 'custom_release', 'custom_complete', 'custom_review']) {
+                  delete decodedAudio[k];
+                  delete decodingAudio[k];
                 }
                 renderSettingsPanel();
               }
             }).catch(() => {});
+          } else if (act === 'toggle-avoid-side-pane') {
+            savePrefsPatch({ avoidSidePane: hud.prefs.avoidSidePane === false });
+            applyPetPositionFromAnchor();
+            renderSettingsPanel();
+          } else if (act === 'toggle-avoid-scrollbar') {
+            savePrefsPatch({ avoidScrollbar: !hud.prefs.avoidScrollbar });
+            applyPetPositionFromAnchor();
+            renderSettingsPanel();
           } else if (act === 'toggle-statsbar') {
             savePrefsPatch({ showStatsBar: hud.prefs.showStatsBar === false });
             mountStatsBarOnly();
@@ -4020,7 +4802,7 @@
         const bubbleStyleEl = e.target && e.target.closest ? e.target.closest('[data-gn-bubble-style]') : null;
         if (bubbleStyleEl) {
           e.stopPropagation();
-          const st = bubbleStyleEl.getAttribute('data-gn-bubble-style') === 'text' ? 'text' : 'bars';
+          const st = bubbleStyleEl.getAttribute('data-gn-bubble-style') === 'bars' ? 'bars' : 'text';
           savePrefsPatch({ bubbleStyle: st });
           if (hud.bubbleStage === 1) renderThoughtBubbleContent(false);
           renderSettingsPanel();
@@ -4039,8 +4821,12 @@
                 updatePetFrameSrcs();
               }
               renderSettingsPanel();
+            } else if (res && !res.canceled) {
+              showSettingsNotice(res.error || '打开图片选择器失败');
             }
-          }).catch(() => {});
+          }).catch((err) => {
+            showSettingsNotice((err && err.message) || '打开图片选择器失败');
+          });
           return;
         }
 
@@ -4066,6 +4852,75 @@
           applyBuiltinSkinFrames(nextSkin);
           savePrefsPatch({ skin: nextSkin });
           renderSettingsPanel();
+          return;
+        }
+
+        const pickAudioEl = e.target && e.target.closest ? e.target.closest('[data-gn-pick-audio]') : null;
+        if (pickAudioEl) {
+          e.stopPropagation();
+          const slot = pickAudioEl.getAttribute('data-gn-pick-audio') || 'release';
+          ipcRenderer.invoke('neko-hud:pick-audio', slot).then((res) => {
+            if (res && res.ok) {
+              if (res.prefs) hud.prefs = { ...hud.prefs, ...res.prefs };
+              if (res.customSounds) hud.customSounds = res.customSounds;
+              hud.customAudio = res.customAudio || null;
+              delete decodedAudio[`custom_${slot}`];
+              delete decodingAudio[`custom_${slot}`];
+              if (slot === 'release') {
+                delete decodedAudio.custom;
+                delete decodingAudio.custom;
+              }
+              warmActiveSounds();
+              previewSoundSlot(slot);
+              renderSettingsPanel();
+            } else if (res && !res.canceled) {
+              showSettingsNotice(res.error || '打开音频选择器失败');
+            }
+          }).catch((err) => {
+            showSettingsNotice((err && err.message) || '打开音频选择器失败');
+          });
+          return;
+        }
+
+        const testAudioEl = e.target && e.target.closest ? e.target.closest('[data-gn-test-audio]') : null;
+        if (testAudioEl) {
+          e.stopPropagation();
+          const slot = testAudioEl.getAttribute('data-gn-test-audio') || 'release';
+          previewSoundSlot(slot);
+          return;
+        }
+
+        const resetAudioEl = e.target && e.target.closest ? e.target.closest('[data-gn-reset-audio]') : null;
+        if (resetAudioEl) {
+          e.stopPropagation();
+          const slot = resetAudioEl.getAttribute('data-gn-reset-audio') || 'release';
+          ipcRenderer.invoke('neko-hud:reset-audio', slot).then((res) => {
+            if (res && res.ok) {
+              if (res.prefs) hud.prefs = { ...hud.prefs, ...res.prefs };
+              if (res.customSounds) hud.customSounds = res.customSounds;
+              hud.customAudio = res.customAudio || null;
+              delete decodedAudio[`custom_${slot}`];
+              delete decodingAudio[`custom_${slot}`];
+              if (slot === 'release') {
+                delete decodedAudio.custom;
+                delete decodingAudio.custom;
+              }
+              renderSettingsPanel();
+            }
+          }).catch(() => {});
+          return;
+        }
+
+        const forgetAccEl = e.target && e.target.closest ? e.target.closest('[data-gn-forget-account]') : null;
+        if (forgetAccEl) {
+          e.stopPropagation();
+          const email = forgetAccEl.getAttribute('data-gn-forget-account') || '';
+          ipcRenderer.invoke('neko-hud:forget-account', email).then((res) => {
+            if (res && res.ok && hud.state) {
+              hud.state.accountQuotas = Array.isArray(res.accountQuotas) ? res.accountQuotas : [];
+              renderCardPanel();
+            }
+          }).catch(() => {});
           return;
         }
 
@@ -4144,6 +4999,12 @@
           hud.prefs.volume = Math.round(val) / 100;
           const lbl = root.querySelector('[data-gn-val="volume"]');
           if (lbl) lbl.textContent = `${val}%`;
+        } else if (kind === 'scrollbarMargin') {
+          root.classList.add('is-resizing');
+          hud.prefs.scrollbarMargin = val;
+          const lbl = root.querySelector('[data-gn-val="scrollbarMargin"]');
+          if (lbl) lbl.textContent = `${val}px`;
+          applyPetPositionFromAnchor();
         }
       });
 
@@ -4176,6 +5037,8 @@
           savePrefsPatch({ opacity: Math.round(val) / 100 });
         } else if (kind === 'volume') {
           savePrefsPatch({ volume: Math.round(val) / 100 });
+        } else if (kind === 'scrollbarMargin') {
+          savePrefsPatch({ scrollbarMargin: val });
         }
       });
 
@@ -4192,10 +5055,10 @@
         <div class="gn-modal-card">
           <div class="gn-modal-head">
             <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
-              <span style="font-size:15px;font-weight:800;white-space:nowrap;">✦ 反重力上下文观察窗口</span>
-              <select id="gn-conv-select" style="max-width:300px;padding:4px 8px;border-radius:8px;border:1px solid rgba(148,163,184,.35);background:transparent;color:inherit;font-size:12px;"></select>
+              <span class="gn-ico-label" style="font-size:13.5px;font-weight:600;white-space:nowrap;">${ICONS.sparkle}<span>反重力上下文观察窗口</span></span>
+              <select id="gn-conv-select" class="gn-select"></select>
             </div>
-            <button type="button" class="gn-chip" data-gn-close-modal="1" style="font-size:14px;padding:4px 10px;">关闭 ×</button>
+            <button type="button" class="gn-icon-btn" data-gn-close-modal="1" title="关闭 (Esc)">${ICONS.close}</button>
           </div>
           <div class="gn-modal-body" id="gn-modal-body"></div>
         </div>
@@ -4218,6 +5081,18 @@
           const nextFs = Math.max(9, Math.min(16, Math.round((cur + delta) * 2) / 2));
           savePrefsPatch({ statsBarFontSize: nextFs });
           renderObserverModal();
+          return;
+        }
+        const forgetModalAccEl = e.target && e.target.closest ? e.target.closest('[data-gn-forget-account]') : null;
+        if (forgetModalAccEl) {
+          e.stopPropagation();
+          const email = forgetModalAccEl.getAttribute('data-gn-forget-account') || '';
+          ipcRenderer.invoke('neko-hud:forget-account', email).then((res) => {
+            if (res && res.ok && hud.state) {
+              hud.state.accountQuotas = Array.isArray(res.accountQuotas) ? res.accountQuotas : [];
+              renderObserverModal();
+            }
+          }).catch(() => {});
           return;
         }
         if (e.target === modal || e.target.closest('[data-gn-close-modal]')) {
@@ -4264,6 +5139,7 @@
       syncActiveConversation();
       hud.modalOpen = true;
       modal.classList.add('is-open');
+      syncNativeOverlayState();
       const activeId = detectActiveConvId();
       hud.modalConvId = activeId;
       hud.modalBreakdown = null;
@@ -4290,6 +5166,7 @@
       hud.modalOpen = false;
       const modal = document.getElementById(IDS.modal);
       if (modal) modal.classList.remove('is-open');
+      syncNativeOverlayState();
     }
 
     function renderObserverModal() {
@@ -4337,15 +5214,28 @@
         }
       }
 
-      const rawHit = (bd && bd.cacheHitPct !== undefined) ? bd.cacheHitPct : (modalConv ? modalConv.cacheHitPct : null);
+      const rawHit = (bd && bd.cacheHitPct !== undefined && bd.cacheHitPct !== null) ? bd.cacheHitPct : (modalConv ? modalConv.cacheHitPct : null);
       const hitText = rawHit !== null && rawHit !== undefined ? `${rawHit}%` : '—';
+      const latestHitVal = (bd && bd.latestCacheHitPct != null) ? bd.latestCacheHitPct : (modalConv && modalConv.latestCacheHitPct != null ? modalConv.latestCacheHitPct : null);
+      const cumHitVal = (bd && bd.cumulativeCacheHitPct != null) ? bd.cumulativeCacheHitPct : (modalConv && modalConv.cumulativeCacheHitPct != null ? modalConv.cumulativeCacheHitPct : null);
+      const hitSubText = [
+        latestHitVal != null ? `最新 ${latestHitVal}%` : '',
+        cumHitVal != null ? `全程 ${cumHitVal}%` : ''
+      ].filter(Boolean).join(' · ');
+      const curSpd = (bd && bd.tokPerSec) || (modalConv && modalConv.tokPerSec) || 0;
+      const curTtftMs = (bd && bd.ttftMs) || (modalConv && modalConv.ttftMs) || 0;
+      const curEffSpd = (bd && bd.effectiveTokPerSec) || (modalConv && modalConv.effectiveTokPerSec) || 0;
+      const spdSubText = [
+        curTtftMs > 0 ? `TTFT ${(curTtftMs / 1000).toFixed(1)}s` : '',
+        (curEffSpd > 0 && curEffSpd !== curSpd) ? `含首字 ${curEffSpd}` : ''
+      ].filter(Boolean).join(' · ');
       const curStatsFs = Math.max(9, Math.min(16, Math.round((Number(hud.prefs.statsBarFontSize) || 10.5) * 2) / 2));
 
       const bodyHtml = `
         <div class="gn-box" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 12px;">
           <div style="display:flex;align-items:center;gap:8px;">
-            <span style="font-size:12px;font-weight:700;">🔠 底部统计栏字体</span>
-            <span class="gn-mono" data-gn-val="statsBarFontSize" style="font-size:11px;opacity:.8;">${curStatsFs}px</span>
+            <span class="gn-ico-label" style="font-size:12px;font-weight:500;">${ICONS.type}<span>底部统计栏字体</span></span>
+            <span class="gn-mono" data-gn-val="statsBarFontSize" style="font-size:11px;color:var(--muted-foreground,#8e8e93);">${curStatsFs}px</span>
           </div>
           <div class="gn-chip-row" style="margin-top:0;">
             <button type="button" class="gn-chip" data-gn-stats-fs-step="-0.5" title="缩小底部字体">－</button>
@@ -4363,65 +5253,109 @@
         <div class="gn-stat-cards">
           <div class="gn-box">
             <div class="gn-kv-k">轮次 / 步数</div>
-            <div class="gn-kv-v gn-mono" style="font-size:15px;">${(bd && bd.rounds) ?? (modalConv && modalConv.rounds) ?? 0} 轮 ${(bd && bd.steps) ?? (modalConv && modalConv.steps) ?? 0} 步</div>
+            <div class="gn-kv-v gn-mono" style="font-size:14.5px;">${(bd && bd.rounds) ?? (modalConv && modalConv.rounds) ?? 0} 轮 ${(bd && bd.steps) ?? (modalConv && modalConv.steps) ?? 0} 步</div>
           </div>
           <div class="gn-box">
             <div class="gn-kv-k">上下文占用</div>
-            <div class="gn-kv-v gn-mono" style="font-size:15px;color:${pctColor(pct, false)};">${fmtTok(curTok)} / ${maxTok ? fmtTok(maxTok) : '?'} (${pct}%)</div>
+            <div class="gn-kv-v gn-mono" style="font-size:14.5px;color:${pctColor(pct, false)};">${fmtTok(curTok)} / ${maxTok ? fmtTok(maxTok) : '?'} (${pct}%)</div>
           </div>
           <div class="gn-box">
             <div class="gn-kv-k">精准缓存命中率</div>
-            <div class="gn-kv-v gn-mono" style="font-size:15px;color:#38bdf8;">${hitText}</div>
+            <div class="gn-kv-v gn-mono" style="font-size:14.5px;color:#60a5fa;">${hitText}</div>
+            ${hitSubText ? `<div class="gn-kv-k gn-mono" style="font-size:10px;margin-top:2px;">${esc(hitSubText)}</div>` : ''}
           </div>
           <div class="gn-box">
             <div class="gn-kv-k">实时生成速度</div>
-            <div class="gn-kv-v gn-mono" style="font-size:15px;">${((bd && bd.tokPerSec) || (modalConv && modalConv.tokPerSec) || 0)} tok/s</div>
+            <div class="gn-kv-v gn-mono" style="font-size:14.5px;">${curSpd} tok/s</div>
+            ${spdSubText ? `<div class="gn-kv-k gn-mono" style="font-size:10px;margin-top:2px;">${esc(spdSubText)}</div>` : ''}
           </div>
         </div>
 
         ${srvGroups.length > 0 ? `
           <div class="gn-box">
-            <div class="gn-box-title"><span>🧠 服务端上下文精准构成 (Language Server)</span><span class="gn-mono">${fmtTok(curTok)} tok</span></div>
+            <div class="gn-box-title"><span class="gn-ico-label">${ICONS.layers}<span>服务端上下文精准构成 (Language Server)</span></span><span class="gn-mono" style="color:var(--muted-foreground,#a1a1aa);font-weight:500;">${fmtTok(curTok)} tok</span></div>
             ${srvGroups.map((g) => {
               const gp = curTok > 0 ? Math.min(100, Math.round((g.numTokens / curTok) * 1000) / 10) : 0;
               return `
                 <div class="gn-bar-row">
-                  <div class="gn-bar-meta"><span>${esc(g.name)}</span><span class="gn-mono">${fmtTok(g.numTokens)} tok (${gp}%)</span></div>
-                  <div class="gn-bar-track"><div class="gn-bar-fill" style="width:${Math.max(2, gp)}%;background:#8b5cf6;"></div></div>
+                  <div class="gn-bar-meta"><span style="color:var(--foreground,#e4e4e7);">${esc(g.name)}</span><span class="gn-mono" style="color:var(--muted-foreground,#a1a1aa);">${fmtTok(g.numTokens)} tok (${gp}%)</span></div>
+                  <div class="gn-bar-track"><div class="gn-bar-fill" style="width:${Math.max(1.5, gp)}%;background:color-mix(in srgb, var(--foreground, #e4e4e7) 68%, transparent);"></div></div>
                 </div>`;
             }).join('')}
           </div>
         ` : ''}
 
-        ${groups.length > 0 ? `
+        ${(groups.length > 0 || getOtherRememberedAccounts().length > 0) ? `
           <div class="gn-box">
-            <div class="gn-box-title"><span>⚡ 模型额度与重置时间</span><span style="font-size:11px;opacity:.75;">${esc((modalConv && modalConv.modelLabel) || '')}</span></div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
-              ${groups.map((g) => `
-                <div style="padding:8px;border-radius:8px;background:rgba(148,163,184,.08);">
-                  <div style="font-size:11.5px;font-weight:700;margin-bottom:5px;">${esc(g.label)}</div>
-                  ${(g.buckets || []).map((b) => {
-                    const rem = b.remainingPct ?? 0;
-                    const col = pctColor(rem, true);
-                    const winText = b.windowLabel === '5-hour'
-                      ? '5h 额度'
-                      : (b.windowLabel === 'Weekly' ? '周额度' : (b.windowLabel || 'Quota'));
+            <div class="gn-box-title"><span class="gn-ico-label">${ICONS.zap}<span>模型额度与重置时间</span></span><span style="font-size:11px;color:var(--muted-foreground,#8e8e93);font-weight:400;">${esc((modalConv && modalConv.modelLabel) || '')}</span></div>
+            ${groups.length > 0 ? `
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;">
+                ${groups.map((g) => `
+                  <div style="padding:10px 11px;border-radius:8px;background:color-mix(in srgb, var(--foreground, #fff) 3%, transparent);border:1px solid var(--border, rgba(255,255,255,0.07));">
+                    <div style="font-size:11.5px;font-weight:600;margin-bottom:7px;">${esc(g.label)}</div>
+                    ${(g.buckets || []).map((b) => {
+                      const rem = b.remainingPct ?? 0;
+                      const col = pctColor(rem, true);
+                      const winText = b.windowLabel === '5-hour'
+                        ? '5h 额度'
+                        : (b.windowLabel === 'Weekly' ? '周额度' : (b.windowLabel || 'Quota'));
+                      return `
+                        <div class="gn-bar-row">
+                          <div class="gn-bar-meta"><span>${esc(winText)}</span><span class="gn-mono" style="color:${col};">${rem}%</span></div>
+                          <div class="gn-bar-track"><div class="gn-bar-fill" style="width:${Math.max(2, rem)}%;background:${col};"></div></div>
+                          <div style="font-size:9.5px;opacity:.6;text-align:right;">${esc(fmtResetCountdown(b.resetMs || b.resetAtIso || b.resetAtMs))}</div>
+                        </div>`;
+                    }).join('')}
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+            ${getOtherRememberedAccounts().length > 0 ? `
+              <div class="gn-other-accounts" style="margin-top:10px;padding-top:8px;">
+                <div class="gn-other-accounts-title gn-ico-label" style="font-size:11px;margin-bottom:6px;">${ICONS.users}<span>已记住的其他账号 (${getOtherRememberedAccounts().length})</span></div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;">
+                  ${getOtherRememberedAccounts().map((acc) => {
+                    const ago = fmtRelativeAgo(acc.updatedAtMs);
+                    const accGroups = Array.isArray(acc.groups) ? acc.groups : [];
                     return `
-                      <div class="gn-bar-row">
-                        <div class="gn-bar-meta"><span>${esc(winText)}</span><span class="gn-mono" style="color:${col};">${rem}%</span></div>
-                        <div class="gn-bar-track"><div class="gn-bar-fill" style="width:${Math.max(2, rem)}%;background:${col};"></div></div>
-                        <div style="font-size:9.5px;opacity:.6;text-align:right;">${esc(fmtResetCountdown(b.resetMs || b.resetAtIso || b.resetAtMs))}</div>
+                      <div class="gn-other-acc-card" style="padding:8px;margin-bottom:0;">
+                        <div class="gn-other-acc-head" style="margin-bottom:4px;">
+                          <span class="gn-other-acc-email" style="font-size:11px;" title="${esc(acc.email)}">${esc(acc.email)}</span>
+                          <span style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                            ${acc.planName ? `<span style="font-size:9.5px;opacity:.68;">${esc(acc.planName)}</span>` : ''}
+                            ${ago ? `<span style="font-size:9.5px;opacity:.55;">${esc(ago)}</span>` : ''}
+                            <button type="button" class="gn-del-btn" data-gn-forget-account="${esc(acc.email)}" title="移除此账号记录">×</button>
+                          </span>
+                        </div>
+                        ${accGroups.map((g) => {
+                          const shortLbl = String(g.label || 'Quota').replace(/\s*models?\s*/gi, '').trim();
+                          return (g.buckets || []).map((b) => {
+                            const rem = typeof b.remainingPct === 'number' ? b.remainingPct : null;
+                            if (rem === null) return '';
+                            const winText = b.windowKind === '5h' || b.windowLabel === '5-hour'
+                              ? '5h'
+                              : (b.windowKind === 'weekly' || b.windowLabel === 'Weekly' ? '周' : (b.windowLabel || ''));
+                            const st = fmtAccountResetStatus(b.resetMs || b.resetAtMs || b.resetAtIso);
+                            const col = st.expired ? '#10b981' : pctColor(rem, true);
+                            return `
+                              <div class="gn-bar-row" style="margin-bottom:4px;">
+                                <div class="gn-bar-meta" style="font-size:10.5px;"><span>${esc(shortLbl)} ${esc(winText)}</span><span class="gn-mono" style="color:${col};font-weight:700;">剩 ${rem}%</span></div>
+                                <div class="gn-bar-track"><div class="gn-bar-fill" style="width:${Math.max(2, rem)}%;background:${col};"></div></div>
+                                ${st.text ? `<div class="${st.expired ? 'gn-reset-expired' : ''}" style="font-size:9.5px;text-align:right;${st.expired ? '' : 'opacity:.65;'}">${esc(st.text)}</div>` : ''}
+                              </div>`;
+                          }).join('');
+                        }).join('')}
                       </div>`;
                   }).join('')}
                 </div>
-              `).join('')}
-            </div>
+              </div>
+            ` : ''}
           </div>
         ` : ''}
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">
           <div class="gn-box">
-            <div class="gn-box-title"><span>🛠 活跃窗口工具消耗</span></div>
+            <div class="gn-box-title"><span class="gn-ico-label">${ICONS.wrench}<span>活跃窗口工具消耗</span></span></div>
             ${cats.length > 0 ? cats.map((c) => `
               <div class="gn-row-line">
                 <span>${esc(c.label)} (${c.count})</span>
@@ -4431,7 +5365,7 @@
           </div>
 
           <div class="gn-box">
-            <div class="gn-box-title"><span>📚 已加载技能与压缩状态</span><span>压缩 ${(bd && bd.compactCount) ?? (modalConv && modalConv.compactions) ?? 0} 次</span></div>
+            <div class="gn-box-title"><span class="gn-ico-label">${ICONS.book}<span>已加载技能与压缩状态</span></span><span style="color:var(--muted-foreground,#8e8e93);font-weight:400;">压缩 ${(bd && bd.compactCount) ?? (modalConv && modalConv.compactions) ?? 0} 次</span></div>
             ${skills.length > 0 ? skills.map((s) => `
               <div class="gn-row-line"><span>${esc(s.name)}</span><span class="gn-mono">~${fmtTok(s.estTokens)} tok</span></div>
             `).join('') : '<div style="font-size:11.5px;opacity:.6;">当前窗口未额外加载 SKILL.md</div>'}
@@ -4440,7 +5374,7 @@
 
         ${heavy.length > 0 ? `
           <div class="gn-box">
-            <div class="gn-box-title"><span>🏋 最重步骤 Top 5</span></div>
+            <div class="gn-box-title"><span class="gn-ico-label">${ICONS.flame}<span>最重步骤 Top 5</span></span></div>
             ${heavy.map((s, i) => `
               <div class="gn-row-line">
                 <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">#${i + 1} [${esc(s.tool)}] ${esc(s.target)}</span>
@@ -4452,7 +5386,7 @@
 
         ${topFiles.length > 0 ? `
           <div class="gn-box">
-            <div class="gn-box-title"><span>📄 高频读写文件</span></div>
+            <div class="gn-box-title"><span class="gn-ico-label">${ICONS.file}<span>高频读写文件</span></span></div>
             ${topFiles.map((f) => `
               <div class="gn-row-line">
                 <span class="gn-mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f.label)} (读${f.readCount}/写${f.editCount})</span>
@@ -4486,16 +5420,16 @@
         <div class="gn-modal-card">
           <div class="gn-modal-head">
             <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;flex-wrap:wrap;">
-              <span style="font-size:15px;font-weight:800;white-space:nowrap;">📅 每日 Token 使用量</span>
+              <span class="gn-ico-label" style="font-size:13.5px;font-weight:600;white-space:nowrap;">${ICONS.calendar}<span>每日 Token 使用量</span></span>
               <div style="display:flex;align-items:center;gap:4px;">
                 <button type="button" class="gn-chip" data-gn-daily-days="7">近 7 天</button>
                 <button type="button" class="gn-chip" data-gn-daily-days="14">近 14 天</button>
                 <button type="button" class="gn-chip" data-gn-daily-days="30">近 30 天</button>
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <button type="button" class="gn-chip" data-gn-daily-refresh="1">🔄 刷新</button>
-              <button type="button" class="gn-chip" data-gn-close-daily="1" style="font-size:14px;padding:4px 10px;">关闭 ×</button>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <button type="button" class="gn-chip" data-gn-daily-refresh="1">${ICONS.refresh}<span>刷新</span></button>
+              <button type="button" class="gn-icon-btn" data-gn-close-daily="1" title="关闭 (Esc)">${ICONS.close}</button>
             </div>
           </div>
           <div class="gn-modal-body" id="gn-daily-modal-body"></div>
@@ -4547,6 +5481,7 @@
       if (!modal) return;
       hud.dailyModalOpen = true;
       modal.classList.add('is-open');
+      syncNativeOverlayState();
       renderDailyTokensModal();
       await loadDailyTokensData(true);
     }
@@ -4555,6 +5490,7 @@
       hud.dailyModalOpen = false;
       const modal = document.getElementById(IDS.dailyModal);
       if (modal) modal.classList.remove('is-open');
+      syncNativeOverlayState();
     }
 
     function renderDailyTokensModal() {
@@ -4587,33 +5523,33 @@
         <div class="gn-stat-cards">
           <div class="gn-box">
             <div class="gn-kv-k">今日已用 Token</div>
-            <div class="gn-kv-v gn-mono" style="font-size:15px;color:#a78bfa;">${fmtTok(today.totalTokens)}</div>
+            <div class="gn-kv-v gn-mono" style="font-size:14.5px;color:var(--foreground,#ededed);">${fmtTok(today.totalTokens)}</div>
             <div class="gn-kv-k" style="margin-top:3px;">${today.conversations || 0} 对话 · ${today.rounds || 0} 轮</div>
           </div>
           <div class="gn-box">
             <div class="gn-kv-k">昨日使用 Token</div>
-            <div class="gn-kv-v gn-mono" style="font-size:15px;">${fmtTok(yesterday.totalTokens)}</div>
+            <div class="gn-kv-v gn-mono" style="font-size:14.5px;">${fmtTok(yesterday.totalTokens)}</div>
             <div class="gn-kv-k" style="margin-top:3px;">${yesterday.conversations || 0} 对话 · ${yesterday.rounds || 0} 轮</div>
           </div>
           <div class="gn-box">
             <div class="gn-kv-k">近 ${rs.days} 天累计</div>
-            <div class="gn-kv-v gn-mono" style="font-size:15px;color:#38bdf8;">${fmtTok(rs.totalTokens)}</div>
+            <div class="gn-kv-v gn-mono" style="font-size:14.5px;color:#60a5fa;">${fmtTok(rs.totalTokens)}</div>
             <div class="gn-kv-k" style="margin-top:3px;">活跃 ${rs.activeDays}/${rs.days} 天${rs.cacheHitPct !== null ? ` · 命中 ${rs.cacheHitPct}%` : ''}</div>
           </div>
           <div class="gn-box">
             <div class="gn-kv-k">活跃日均消耗</div>
-            <div class="gn-kv-v gn-mono" style="font-size:15px;color:#10b981;">${fmtTok(rs.avgPerActiveDay)}</div>
+            <div class="gn-kv-v gn-mono" style="font-size:14.5px;color:#34d399;">${fmtTok(rs.avgPerActiveDay)}</div>
             <div class="gn-kv-k" style="margin-top:3px;">历史总计 ${fmtTok(all.totalTokens)}</div>
           </div>
         </div>
 
         <div class="gn-box">
           <div class="gn-box-title">
-            <span>📆 最近 ${rs.days} 天每日明细${hud.dailyLoading ? ' (同步中…)' : ''}</span>
+            <span class="gn-ico-label">${ICONS.calendar}<span>最近 ${rs.days} 天每日明细${hud.dailyLoading ? ' (同步中…)' : ''}</span></span>
             <div class="gn-daily-legend">
-              <span><i class="gn-daily-dot" style="background:#38bdf8;"></i>缓存读</span>
-              <span><i class="gn-daily-dot" style="background:#8b5cf6;"></i>新输入</span>
-              <span><i class="gn-daily-dot" style="background:#10b981;"></i>输出</span>
+              <span><i class="gn-daily-dot" style="background:#60a5fa;"></i>缓存读</span>
+              <span><i class="gn-daily-dot" style="background:color-mix(in srgb, var(--foreground, #e4e4e7) 65%, transparent);"></i>新输入</span>
+              <span><i class="gn-daily-dot" style="background:#34d399;"></i>输出</span>
             </div>
           </div>
           ${days.length > 0 ? days.map((d) => {
@@ -4637,9 +5573,9 @@
                   <div class="gn-mono" style="font-weight:800;font-size:12.5px;${tot === 0 ? 'opacity:.45;' : ''}">${tot > 0 ? `${fmtTok(tot)} tok` : '0 tok'}</div>
                 </div>
                 <div class="gn-daily-bar-wrap">
-                  ${cacheW > 0 ? `<div class="gn-daily-seg" style="width:${cacheW}%;background:#38bdf8;"></div>` : ''}
-                  ${inW > 0 ? `<div class="gn-daily-seg" style="width:${inW}%;background:#8b5cf6;"></div>` : ''}
-                  ${outW > 0 ? `<div class="gn-daily-seg" style="width:${outW}%;background:#10b981;"></div>` : ''}
+                  ${cacheW > 0 ? `<div class="gn-daily-seg" style="width:${cacheW}%;background:#60a5fa;"></div>` : ''}
+                  ${inW > 0 ? `<div class="gn-daily-seg" style="width:${inW}%;background:color-mix(in srgb, var(--foreground, #e4e4e7) 65%, transparent);"></div>` : ''}
+                  ${outW > 0 ? `<div class="gn-daily-seg" style="width:${outW}%;background:#34d399;"></div>` : ''}
                 </div>
                 ${tot > 0 ? `
                   <div class="gn-daily-sub gn-mono">
@@ -4705,6 +5641,11 @@
         if (boot && boot.builtinSkins) hud.builtinSkins = boot.builtinSkins;
         if (boot && boot.sounds) hud.soundsB64 = boot.sounds;
         if (boot && boot.customAudio) hud.customAudio = boot.customAudio;
+        if (boot && boot.customSounds) {
+          hud.customSounds = boot.customSounds;
+        } else if (boot && boot.customAudio) {
+          hud.customSounds = { press: null, release: boot.customAudio, complete: null, review: null };
+        }
       } catch {}
 
       const startDom = () => {
@@ -4737,6 +5678,106 @@
           else refreshTelemetry(false);
         });
 
+        let sidePaneIpcInFlight = false;
+        const queryNativeSidePaneBounds = (force) => {
+          if (hud.prefs.avoidSidePane === false) return;
+          const now = Date.now();
+          if (sidePaneIpcInFlight) return;
+          if (!force && (now - (hud.sidePaneLastIpcAt || 0)) < 160) return;
+          sidePaneIpcInFlight = true;
+          hud.sidePaneLastIpcAt = now;
+          try {
+            ipcRenderer.invoke('neko-hud:get-side-pane-bounds').then((res) => {
+              sidePaneIpcInFlight = false;
+              if (!res || typeof res !== 'object') return;
+              const prev = hud.nativeSidePane || {};
+              const nextActive = Boolean(res.active);
+              const nextLeft = Number(res.left) || 0;
+              hud.nativeSidePane = {
+                active: nextActive,
+                left: nextLeft,
+                rightInset: Number(res.rightInset) || 0,
+                top: Number(res.top) || 0,
+                bottom: Number(res.bottom) || 0,
+                ts: Date.now()
+              };
+              if (Boolean(prev.active) !== nextActive || Number(prev.left) !== nextLeft) {
+                syncSidePanePosition(false);
+              }
+            }).catch(() => {
+              sidePaneIpcInFlight = false;
+            });
+          } catch {
+            sidePaneIpcInFlight = false;
+          }
+        };
+
+        const scheduleNativeSidePaneQuery = (delayMs = 160) => {
+          if (hud.sidePaneIpcTimer) return;
+          hud.sidePaneIpcTimer = setTimeout(() => {
+            hud.sidePaneIpcTimer = null;
+            queryNativeSidePaneBounds(false);
+          }, delayMs);
+        };
+
+        const syncSidePanePosition = (isContinuousResize) => {
+          if (hud.isDraggingPet) return;
+          const vw = Math.max(200, window.innerWidth || 1280);
+          const vh = Math.max(200, window.innerHeight || 800);
+          const side = detectRightSidePane(vw, vh);
+          if (side.inset !== hud.lastSidePaneInset) {
+            hud.lastSidePaneInset = side.inset;
+            const petRoot = document.getElementById(IDS.petRoot);
+            if (isContinuousResize && petRoot) {
+              petRoot.classList.add('is-resizing');
+              if (hud.sidePaneResizeTimer) clearTimeout(hud.sidePaneResizeTimer);
+              hud.sidePaneResizeTimer = setTimeout(() => {
+                hud.sidePaneResizeTimer = null;
+                const el = document.getElementById(IDS.petRoot);
+                if (el) el.classList.remove('is-resizing');
+              }, 120);
+            }
+            applyPetPositionFromAnchor();
+          }
+        };
+
+        const ensureChatPaneResizeObserver = () => {
+          if (typeof ResizeObserver !== 'function') return;
+          let target = null;
+          try {
+            const inputBox = document.querySelector('[data-testid="agent-input-box"]');
+            if (inputBox) {
+              const vw = Math.max(200, window.innerWidth || 1280);
+              const vh = Math.max(200, window.innerHeight || 800);
+              let cur = inputBox;
+              for (let i = 0; i < 12 && cur && cur.parentElement && cur.parentElement !== document.body; i++) {
+                const pr = cur.parentElement.getBoundingClientRect();
+                const cr = cur.getBoundingClientRect();
+                if (pr && cr && cr.height >= vh * 0.45 && pr.right >= vw - 48 && cr.right < pr.right - 20) {
+                  target = cur;
+                  break;
+                }
+                cur = cur.parentElement;
+              }
+              if (!target) target = inputBox.parentElement || inputBox;
+            }
+          } catch {}
+          if (!target) target = document.body;
+          if (target === hud.chatPaneObservedEl && hud.chatPaneResizeObs) return;
+          if (hud.chatPaneResizeObs) {
+            try { hud.chatPaneResizeObs.disconnect(); } catch {}
+          }
+          try {
+            const ro = new ResizeObserver(() => {
+              syncSidePanePosition(true);
+              scheduleNativeSidePaneQuery(160);
+            });
+            ro.observe(target);
+            hud.chatPaneResizeObs = ro;
+            hud.chatPaneObservedEl = target;
+          } catch {}
+        };
+
         let rafScheduled = false;
         const obs = new MutationObserver(() => {
           if (rafScheduled) return;
@@ -4748,6 +5789,9 @@
             if (hud.prefs.enabled !== false && !document.getElementById(IDS.petRoot)) {
               mountPetWidget();
             }
+            ensureChatPaneResizeObserver();
+            syncSidePanePosition(false);
+            scheduleNativeSidePaneQuery(160);
             syncReviewAlertState();
             syncThinkingTransition();
             updatePetPoseDom();
@@ -4757,8 +5801,11 @@
           childList: true,
           subtree: true,
           attributes: true,
-          attributeFilter: ['data-cascade-id', 'hidden', 'aria-hidden']
+          attributeFilter: ['data-cascade-id', 'hidden', 'aria-hidden', 'data-browser-hole', 'data-visible']
         });
+
+        ensureChatPaneResizeObserver();
+        queryNativeSidePaneBounds(true);
 
         const scheduleNavSync = () => {
           syncActiveConversation();
@@ -4769,13 +5816,22 @@
 
         window.addEventListener('popstate', scheduleNavSync);
         window.addEventListener('hashchange', scheduleNavSync);
+        window.addEventListener('beforeunload', () => {
+          hud.modalOpen = false;
+          hud.dailyModalOpen = false;
+          hud.isDraggingPet = false;
+          syncNativeOverlayState();
+        });
 
         let resizeTimer = null;
         window.addEventListener('resize', () => {
           if (resizeTimer) clearTimeout(resizeTimer);
           resizeTimer = setTimeout(() => {
             resizeTimer = null;
-            requestAnimationFrame(applyPetPositionFromAnchor);
+            requestAnimationFrame(() => {
+              applyPetPositionFromAnchor();
+              scheduleNativeSidePaneQuery(60);
+            });
           }, 90);
         });
 
@@ -4836,6 +5892,10 @@
           pollTick += 1;
           const switched = syncActiveConversation();
           if (mountStatsBarOnly()) updateStatsBar();
+          syncSidePanePosition(false);
+          if (pollTick % 4 === 0 && hud.prefs.avoidSidePane !== false) {
+            queryNativeSidePaneBounds(false);
+          }
           syncReviewAlertState();
           syncThinkingTransition();
           updatePetPoseDom();

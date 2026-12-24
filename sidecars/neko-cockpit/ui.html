@@ -276,6 +276,45 @@
       color: var(--muted-foreground, #777777);
     }
 
+    .quota-other-section {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border, rgba(255, 255, 255, 0.14));
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .quota-other-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted-foreground, #a0a0a0);
+    }
+
+    .quota-other-card {
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+      background: rgba(148, 163, 184, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11px;
+    }
+
+    .quota-other-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 600;
+    }
+
+    .quota-reset-expired {
+      color: #10b981;
+      font-weight: 700;
+    }
+
     .active-card {
       background: var(--card, #141414);
       border: 1px solid var(--border, rgba(255, 255, 255, 0.09));
@@ -2748,6 +2787,8 @@
         availableModels: [],
         defaultModelEnum: '',
         quota: null,
+        plan: null,
+        accountQuotas: [],
         quotaActiveKey: '',
         quotaModalTimer: null,
         activeContextModalConvId: null,
@@ -3132,8 +3173,29 @@
         '</div>';
       }
 
+      function formatAccountResetStatus(resetMs) {
+        const ms = Number(resetMs) || 0;
+        if (!ms || ms <= 0) return { text: '', expired: false };
+        const diff = ms - Date.now();
+        if (diff <= 0) return { text: '已到刷新时间 / 待同步', expired: true };
+        const mins = Math.floor(diff / 60000);
+        const hrs = Math.floor(mins / 60);
+        const days = Math.floor(hrs / 24);
+        const dt = new Date(ms);
+        const pad = (n) => String(n).padStart(2, '0');
+        const hhmm = pad(dt.getHours()) + ':' + pad(dt.getMinutes());
+        const clock = diff >= 86400000 ? (pad(dt.getMonth() + 1) + '/' + pad(dt.getDate()) + ' ' + hhmm) : hhmm;
+        if (days > 0) return { text: days + '天' + (hrs % 24) + '小时后重置 (' + clock + ')', expired: false };
+        if (hrs > 0) return { text: hrs + '小时' + (mins % 60) + '分后重置 (' + clock + ')', expired: false };
+        return { text: Math.max(1, mins) + '分钟后重置 (' + clock + ')', expired: false };
+      }
+
       function renderQuotaModalHtml() {
         const quota = state.quota;
+        const activeEmail = state.plan && state.plan.email ? String(state.plan.email).trim().toLowerCase() : '';
+        const otherAccounts = (Array.isArray(state.accountQuotas) ? state.accountQuotas : []).filter((a) => {
+          return a && typeof a.email === 'string' && a.email.trim().toLowerCase() !== activeEmail;
+        });
         let groupsHtml = '';
         if (!quota) {
           groupsHtml = '<div class="muted">No quota data reported by Antigravity.</div>';
@@ -3155,6 +3217,40 @@
               '</div>';
           }
         }
+        let otherHtml = '';
+        if (otherAccounts.length > 0) {
+          otherHtml =
+            '<div class="quota-other-section">' +
+              '<div class="quota-other-title">已记住的其他账号 (' + otherAccounts.length + ')</div>' +
+              otherAccounts.map((acc) => {
+                const accGroups = Array.isArray(acc.groups) ? acc.groups : [];
+                const rowsHtml = accGroups.map((g) => {
+                  const shortLbl = String(g.label || 'Quota').replace(/\s*models?\s*/gi, '').trim();
+                  return (Array.isArray(g.buckets) ? g.buckets : []).map((b) => {
+                    if (typeof b.remainingPct !== 'number') return '';
+                    const winShort = b.windowKind === '5h' || b.windowLabel === '5-hour'
+                      ? '5h'
+                      : (b.windowKind === 'weekly' || b.windowLabel === 'Weekly' ? '周' : (b.windowLabel || ''));
+                    const st = formatAccountResetStatus(b.resetMs);
+                    const color = st.expired ? '#10b981' : getQuotaColor(100 - b.remainingPct);
+                    return '<div class="quota-bucket-meta">' +
+                      '<span>' + escapeHtml(shortLbl + ' ' + winShort) + '</span>' +
+                      '<span style="color:' + color + ';">剩 ' + formatQuotaPct(b.remainingPct) +
+                        (st.text ? ' · <span class="' + (st.expired ? 'quota-reset-expired' : '') + '">' + escapeHtml(st.text) + '</span>' : '') +
+                      '</span>' +
+                    '</div>';
+                  }).join('');
+                }).join('');
+                return '<div class="quota-other-card">' +
+                  '<div class="quota-other-head">' +
+                    '<span>' + escapeHtml(acc.email) + (acc.planName ? ' <span class="muted">(' + escapeHtml(acc.planName) + ')</span>' : '') + '</span>' +
+                    '<button class="btn-secondary" style="padding:1px 6px;font-size:10px;" data-action="forget-account" data-email="' + escapeHtml(acc.email) + '" title="移除记录">×</button>' +
+                  '</div>' +
+                  rowsHtml +
+                '</div>';
+              }).join('') +
+            '</div>';
+        }
         const notes = [];
         if (quota && quota.source === 'model_config') {
           notes.push('Per-model quota from the model catalog (window length not reported).');
@@ -3164,7 +3260,7 @@
         }
         return '<div class="modal-card quota-modal-card" role="dialog" aria-modal="true">' +
             '<div class="modal-title">模型额度与重置倒计时</div>' +
-            '<div class="quota-groups">' + groupsHtml + '</div>' +
+            '<div class="quota-groups">' + groupsHtml + otherHtml + '</div>' +
             (notes.length > 0 ? '<div class="quota-footnote">' + escapeHtml(notes.join(' · ')) + '</div>' : '') +
             '<div class="modal-actions">' +
               '<button class="btn-secondary" data-action="close-modal">Close</button>' +
@@ -3219,8 +3315,10 @@
           const data = await res.json();
           if (data && data.quota && Array.isArray(data.quota.groups) && data.quota.groups.length > 0) {
             state.quota = data.quota;
-            renderAll();
           }
+          if (data && data.plan) state.plan = data.plan;
+          if (data && Array.isArray(data.accountQuotas)) state.accountQuotas = data.accountQuotas;
+          renderAll();
         } catch {}
       }
 
@@ -5261,6 +5359,12 @@
           state.quota = data.quota && Array.isArray(data.quota.groups) && data.quota.groups.length > 0
             ? data.quota
             : null;
+          if (data.plan) {
+            state.plan = data.plan;
+          }
+          if (Array.isArray(data.accountQuotas)) {
+            state.accountQuotas = data.accountQuotas;
+          }
           if (data.diagnostics) {
             state.diagnostics = data.diagnostics;
           }
@@ -7109,6 +7213,22 @@
           state.quotaStatsChartCollapsed = !state.quotaStatsChartCollapsed;
           try { localStorage.setItem('neko_qs_chart_collapsed', state.quotaStatsChartCollapsed ? '1' : '0'); } catch {}
           renderQuotaStatsTab();
+          return;
+        }
+        if (action === 'forget-account') {
+          const email = actionBtn.getAttribute('data-email') || '';
+          if (email) {
+            apiFetch('/api/account-quotas/forget', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email })
+            }).then((r) => r.json()).then((d) => {
+              if (d && Array.isArray(d.accountQuotas)) {
+                state.accountQuotas = d.accountQuotas;
+                refreshQuotaModal();
+              }
+            }).catch(() => {});
+          }
           return;
         }
         if (action === 'open-context-modal' && convId) {

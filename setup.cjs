@@ -195,6 +195,31 @@ function installSidecarPlugin() {
     );
   } catch {}
 
+  // Keep existing ag-plugin-hub cached copy in sync (never creates .ag-plugin-hub if absent)
+  const hubPluginDir = path.join(os.homedir(), '.ag-plugin-hub', 'plugins', PLUGIN_ID);
+  if (fs.existsSync(hubPluginDir)) {
+    const syncPairs = [
+      ['plugin.json', 'plugin.json'],
+      [path.join('hud', 'main_bridge.js'), path.join('hud', 'main_bridge.js')],
+      [path.join('hud', 'preload_hud.js'), path.join('hud', 'preload_hud.js')],
+      [path.join('sidecars', 'neko-cockpit', 'server.cjs'), path.join('sidecars', 'neko-cockpit', 'server.cjs')],
+      [path.join('sidecars', 'neko-cockpit', 'ui.html'), path.join('sidecars', 'neko-cockpit', 'ui.html')]
+    ];
+    let syncedCount = 0;
+    for (const [srcRel, destRel] of syncPairs) {
+      const src = path.join(REPO_ROOT, srcRel);
+      const dest = path.join(hubPluginDir, destRel);
+      if (fs.existsSync(src)) {
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.copyFileSync(src, dest);
+        syncedCount++;
+      }
+    }
+    if (syncedCount > 0) {
+      console.log(`[gemini-neko-cockpit] Synced ${syncedCount} files to existing Plugin Hub copy: ${hubPluginDir}`);
+    }
+  }
+
   restartRunningSidecarServer();
   return { nodeBin, pluginDir: PLUGIN_DEST_DIR, sidecarDir: SIDECAR_DEST_DIR };
 }
