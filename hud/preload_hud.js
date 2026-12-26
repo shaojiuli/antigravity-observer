@@ -2000,6 +2000,7 @@
       pokeCombo: 0,
       lastPokeAt: 0,
       wasThinking: false,
+      wasMainThinking: false,
       turnBaseline: null,
       turnEndTimer: null,
       turnBubbleTimer: null,
@@ -2838,7 +2839,7 @@
 
     function isThinkingNow() {
       const conv = hud.state && hud.state.conv;
-      return detectDomBusy() || Boolean(conv && conv.isThinking);
+      return detectDomBusy() || Boolean(conv && (conv.isThinking || conv.hasActiveChildren || (conv.activeSubagentCount || 0) > 0));
     }
 
     function detectDomProjectName() {
@@ -3178,6 +3179,8 @@
         convId: hud.activeConvId || (conv && conv.id) || '',
         startedAt: Date.now(),
         totalTokens: conv ? (Number(conv.totalTokens) || 0) : 0,
+        subagentTokens: conv ? (Number(conv.subagentTokens) || 0) : 0,
+        hadActiveChildren: Boolean(conv && (conv.hasActiveChildren || (conv.activeSubagentCount || 0) > 0)),
         groupKey: (activeGrp && activeGrp.key) || '',
         groupLabel: (activeGrp && activeGrp.label) || 'Gemini',
         quota5hUsed: used5,
@@ -3260,34 +3263,54 @@
               : (typeof mWeekly.remainingPct === 'number' ? Math.round((100 - mWeekly.remainingPct) * 100) / 100 : null))
           : null;
 
-        const delta5h = (base.quota5hUsed !== null && after5Used !== null)
+        let delta5h = (base.quota5hUsed !== null && after5Used !== null)
           ? Math.max(0, Math.round((after5Used - base.quota5hUsed) * 100) / 100)
           : null;
-        const deltaWeek = (base.quotaWeekUsed !== null && afterWeekUsed !== null)
+        let deltaWeek = (base.quotaWeekUsed !== null && afterWeekUsed !== null)
           ? Math.max(0, Math.round((afterWeekUsed - base.quotaWeekUsed) * 100) / 100)
           : null;
-        const afterTotTok = conv ? (Number(conv.totalTokens) || 0) : base.totalTokens;
-        const deltaTokens = Math.max(0, afterTotTok - (base.totalTokens || 0));
+        const afterMainTok = conv ? (Number(conv.totalTokens) || 0) : base.totalTokens;
+        const afterSubTok = conv ? (Number(conv.subagentTokens) || 0) : (base.subagentTokens || 0);
+        let deltaMainTokens = Math.max(0, afterMainTok - (base.totalTokens || 0));
+        let deltaSubagentTokens = Math.max(0, afterSubTok - (base.subagentTokens || 0));
+        let deltaTokens = deltaMainTokens + deltaSubagentTokens;
+        let concurrentActiveConvs = 1;
+        let hadActiveChildren = Boolean(base.hadActiveChildren);
 
-        if (targetConvId && (delta5h !== null || deltaWeek !== null || deltaTokens > 0)) {
-          invokeHud('neko-hud:record-turn-quota', {
-            convId: targetConvId,
-            delta5h,
-            deltaWeek,
-            deltaTokens,
-            model: matchedGrp ? String(matchedGrp.label || 'Gemini') : 'Gemini',
-            at: Date.now()
-          }).catch(() => {});
+        // Prefer authoritative sidecar record when available and recent (sidecar is the single writer to prompt_quota_log.json)
+        const scLast = conv && conv.lastCompletedTurn;
+        if (
+          scLast &&
+          (!targetConvId || !conv.id || String(conv.id).toLowerCase() === targetConvId) &&
+          Number(scLast.at) >= (Number(base.startedAt) || 0) - 5000 &&
+          Math.abs(Date.now() - Number(scLast.at)) <= 20000
+        ) {
+          if (typeof scLast.delta5h === 'number') delta5h = scLast.delta5h;
+          if (typeof scLast.deltaWeek === 'number') deltaWeek = scLast.deltaWeek;
+          if (typeof scLast.deltaMainTokens === 'number' && scLast.deltaMainTokens >= deltaMainTokens) {
+            deltaMainTokens = scLast.deltaMainTokens;
+          }
+          if (typeof scLast.deltaSubagentTokens === 'number' && scLast.deltaSubagentTokens >= deltaSubagentTokens) {
+            deltaSubagentTokens = scLast.deltaSubagentTokens;
+          }
+          deltaTokens = Math.max(deltaMainTokens + deltaSubagentTokens, Number(scLast.deltaTokens) || 0);
+          concurrentActiveConvs = Math.max(1, Number(scLast.concurrentActiveConvs) || 1);
+          hadActiveChildren = Boolean(hadActiveChildren || scLast.hadActiveChildren);
         }
 
         if (hud.prefs.turnCostBubble !== false) {
           showTurnCompletionBubble({
+            isStagePending: false,
             groupShort: matchedGrp ? String(matchedGrp.label || 'Gemini').replace(/\s*models?\s*/gi, '').trim() : 'Gemini',
             delta5h,
             deltaWeek,
             rem5h: mFiveH && typeof mFiveH.remainingPct === 'number' ? mFiveH.remainingPct : null,
             remWeek: mWeekly && typeof mWeekly.remainingPct === 'number' ? mWeekly.remainingPct : null,
             deltaTokens,
+            deltaMainTokens,
+            deltaSubagentTokens,
+            hadActiveChildren,
+            concurrentActiveConvs,
             ctxPct: conv && conv.contextPct !== null && conv.contextPct !== undefined ? conv.contextPct : null
           });
         }
@@ -3295,7 +3318,10 @@
     }
 
     function syncThinkingTransition() {
+      const conv = hud.state && hud.state.conv;
       const thinking = isThinkingNow();
+      const hasActiveChildren = Boolean(conv && (conv.hasActiveChildren || (conv.activeSubagentCount || 0) > 0));
+      const mainThinking = detectDomBusy() || Boolean(conv && conv.isMainThinking);
       const curConvId = detectActiveConvId();
       if (!hud.wasThinking && thinking) {
         if (hud.turnEndTimer) {
@@ -3305,9 +3331,34 @@
         if (!hud.turnBaseline || (hud.turnBaseline.convId || '') !== (curConvId || '')) {
           captureTurnBaseline();
         }
+      } else if (hud.wasMainThinking && !mainThinking && hasActiveChildren) {
+        // Main reply paused while subagents are still running: report intermediate stage without closing baseline
+        if (hud.turnBaseline) {
+          hud.turnBaseline.hadActiveChildren = true;
+          if (hud.prefs.turnCostBubble !== false && !hud.activeReview) {
+            const { activeGrp, fiveH, weekly } = getQuotaMetrics();
+            const deltaMainTokens = Math.max(0, (conv ? (Number(conv.totalTokens) || 0) : hud.turnBaseline.totalTokens) - (hud.turnBaseline.totalTokens || 0));
+            const deltaSubagentTokens = Math.max(0, (conv ? (Number(conv.subagentTokens) || 0) : (hud.turnBaseline.subagentTokens || 0)) - (hud.turnBaseline.subagentTokens || 0));
+            const activeCount = Number(conv && conv.activeSubagentCount) || 1;
+            showTurnCompletionBubble({
+              isStagePending: true,
+              activeSubagentCount: activeCount,
+              groupShort: activeGrp ? String(activeGrp.label || 'Gemini').replace(/\s*models?\s*/gi, '').trim() : 'Gemini',
+              delta5h: null,
+              deltaWeek: null,
+              rem5h: fiveH && typeof fiveH.remainingPct === 'number' ? fiveH.remainingPct : null,
+              remWeek: weekly && typeof weekly.remainingPct === 'number' ? weekly.remainingPct : null,
+              deltaTokens: deltaMainTokens + deltaSubagentTokens,
+              deltaMainTokens,
+              deltaSubagentTokens,
+              ctxPct: conv && conv.contextPct !== null && conv.contextPct !== undefined ? conv.contextPct : null
+            });
+          }
+        }
       } else if (hud.wasThinking && !thinking) {
         if (hud.activeReview && (!hud.activeReview.convId || hud.activeReview.convId === curConvId)) {
           hud.wasThinking = false;
+          hud.wasMainThinking = mainThinking;
           return;
         }
         if (hud.prefs.completionEasterEgg !== false) {
@@ -3317,6 +3368,7 @@
         scheduleTurnCompletionSummary();
       }
       hud.wasThinking = thinking;
+      hud.wasMainThinking = mainThinking;
     }
 
     function triggerCelebrate(ms = 2200) {
@@ -3484,6 +3536,24 @@
         }
         if (hud.bubbleStage === 3 && hud.turnSummary) {
           const ts = hud.turnSummary;
+          if (ts.isStagePending) {
+            const subCnt = Number(ts.activeSubagentCount) || 1;
+            const tokLine = ts.deltaTokens > 0
+              ? (ts.deltaSubagentTokens > 0
+                  ? `已产生 +${fmtTok(ts.deltaTokens)} tok（主 ${fmtTok(ts.deltaMainTokens)} + 子 ${fmtTok(ts.deltaSubagentTokens)}）`
+                  : `主回复已用 +${fmtTok(ts.deltaTokens)} tok`)
+              : '主回复已结束，等待子代理完成';
+            const remParts = [];
+            if (ts.rem5h !== null) remParts.push(`5h 剩 ${ts.rem5h}%`);
+            if (ts.remWeek !== null) remParts.push(`周剩 ${ts.remWeek}%`);
+            return `
+              <div class="gn-th-label">阶段完成 · ${esc(ts.groupShort)}</div>
+              <div class="gn-th-hero" style="color:#d97706;">等待 ${esc(subCnt)} 个子代理</div>
+              <div class="gn-th-sub">${esc(tokLine)}</div>
+              ${remParts.length ? `<div class="gn-th-sub">${esc(remParts.join(' · '))}</div>` : ''}
+              <div class="gn-th-hint">全部完成后将播报本轮总消耗</div>
+            `;
+          }
           let heroText = '额度 <0.1%';
           let heroCol = '#10b981';
           if (typeof ts.delta5h === 'number' && ts.delta5h > 0) {
@@ -3497,8 +3567,17 @@
           if (ts.rem5h !== null) remParts.push(`5h 剩 ${ts.rem5h}%`);
           if (ts.remWeek !== null) remParts.push(`周剩 ${ts.remWeek}%`);
           const tokParts = [];
-          if (ts.deltaTokens > 0) tokParts.push(`本轮 +${fmtTok(ts.deltaTokens)} tok`);
+          if (ts.deltaTokens > 0) {
+            if (ts.deltaSubagentTokens > 0) {
+              tokParts.push(`本轮 +${fmtTok(ts.deltaTokens)} tok（主 ${fmtTok(ts.deltaMainTokens)} + 子 ${fmtTok(ts.deltaSubagentTokens)}）`);
+            } else {
+              tokParts.push(`本轮 +${fmtTok(ts.deltaTokens)} tok`);
+            }
+          }
           if (ts.ctxPct !== null) tokParts.push(`上下文 ${ts.ctxPct}%`);
+          const sharedNote = Number(ts.concurrentActiveConvs) > 1
+            ? `多会话并发(${ts.concurrentActiveConvs}) · 池共享`
+            : '';
           const rawTurnSec = Number(hud.prefs.turnCostAutoHideSec);
           const turnSec = Number.isFinite(rawTurnSec) ? (rawTurnSec <= 0 ? 0 : Math.min(60, Math.round(rawTurnSec))) : 10;
           const turnHint = turnSec <= 0 ? '手动点击关闭' : `${turnSec}秒后自动关闭 · 点击关闭`;
@@ -3507,6 +3586,7 @@
             <div class="gn-th-hero" style="color:${heroCol};">${esc(heroText)}</div>
             ${remParts.length ? `<div class="gn-th-sub">${esc(remParts.join(' · '))}</div>` : ''}
             ${tokParts.length ? `<div class="gn-th-sub">${esc(tokParts.join(' · '))}</div>` : ''}
+            ${sharedNote ? `<div class="gn-th-sub" style="opacity:0.78;">${esc(sharedNote)}</div>` : ''}
             <div class="gn-th-hint">${esc(turnHint)}</div>
           `;
         }
