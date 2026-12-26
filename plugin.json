@@ -1,8 +1,8 @@
 {
   "name": "gemini-neko-cockpit",
   "displayName": "Gemini 猫娘观察台 · Antigravity Observer",
-  "version": "1.5.0",
-  "description": "Google Antigravity（适配 2.35.2+）应用内紧贴右下角 Gemini 猫娘挂件与上下文观察窗：采用 Antigravity 原生极简 UI 风格，默认经典文本思考气泡（支持进度条模式切换）；内置权威数据源重构（服务端 GetCascadeTrajectoryGeneratorMetadata、压缩安全口径、重放去重、当前窗口/最近一步/累计缓存命中率、含思考过程的同模型实时 tok/s 与 TTFT）；支持多账号额度快照记忆与实时倒计时、分场景自定义音效（按下/松开/完成/确认）与右侧滚动条避让停靠、底部统计栏与气泡字号独立调节、可选工具栏固定观察窗入口与中键快捷呼出 Sidecar，并兼容保留现有五帧表情皮肤、审查/确认提醒与每轮 10 秒额度播报。",
+  "version": "1.5.2",
+  "description": "Google Antigravity（适配 2.35.2+）应用内紧贴右下角 Gemini 猫娘挂件与上下文观察窗：采用 Antigravity 原生极简 UI 风格，默认经典文本思考气泡（星光渐变卡片样式，支持进度条模式切换）；内置权威数据源重构（服务端 GetCascadeTrajectoryGeneratorMetadata、压缩安全口径、重放去重、当前窗口/最近一步/累计缓存命中率、含思考过程的同模型实时 tok/s 与 TTFT）；支持多账号额度快照记忆与实时倒计时、分场景自定义音效（按下/松开/完成/确认）与右侧滚动条与侧边栏智能避让停靠、底部统计栏与气泡字号独立调节、可选工具栏固定观察窗入口与中键快捷呼出 Sidecar，并兼容保留现有五帧表情皮肤、审查/确认提醒与每轮 10 秒额度播报。",
   "logo": "assets/logo.png",
   "suggestedPrompts": [
     "打开反重力观察窗，看看当前上下文占用和缓存命中率",

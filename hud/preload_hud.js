@@ -2123,24 +2123,30 @@
       return Number.isFinite(v) ? Math.max(6, Math.min(48, Math.round(v))) : 16;
     }
 
-    function isSidePaneCandidateRect(r, vw, vh) {
-      return Boolean(
-        r &&
-        r.width >= 160 &&
-        r.height >= Math.max(180, vh * 0.35) &&
-        r.left >= 120 &&
-        r.right >= vw - 56 &&
-        r.width <= vw - 140
-      );
+    function isSidePaneCandidateRect(r, vw, vh, ibRect) {
+      if (
+        !r ||
+        r.width < 160 ||
+        r.height < Math.max(180, vh * 0.35) ||
+        r.right < vw - 56 ||
+        r.width > vw - 180
+      ) {
+        return false;
+      }
+      if (ibRect) {
+        return r.left >= ibRect.right - 24;
+      }
+      return r.left >= Math.max(380, vw * 0.32) && r.width <= vw * 0.68;
     }
 
-    function expandToOuterRightPaneLeft(el, baseRect, vw, inputBox) {
+    function expandToOuterRightPaneLeft(el, baseRect, vw, inputBox, ibRect) {
       let bestLeft = baseRect.left;
       let cur = el && el.parentElement;
+      const minAllowedLeft = ibRect ? Math.max(120, ibRect.right - 24) : Math.max(380, vw * 0.32);
       for (let i = 0; i < 6 && cur && cur !== document.body && cur !== document.documentElement; i++) {
         if (inputBox && typeof cur.contains === 'function' && cur.contains(inputBox)) break;
         const pr = cur.getBoundingClientRect();
-        if (!pr || pr.width > vw * 0.88 || pr.left < 100 || (baseRect.left - pr.left) > 36) break;
+        if (!pr || pr.width > vw * 0.85 || pr.left < minAllowedLeft || (baseRect.left - pr.left) > 36) break;
         if (pr.right >= vw - 48 && pr.left < bestLeft) bestLeft = pr.left;
         cur = cur.parentElement;
       }
@@ -2153,7 +2159,38 @@
         const r = el.getBoundingClientRect();
         if (r.width <= 0 || r.height <= 0) return false;
         const cs = getComputedStyle(el);
-        return cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0';
+        if (cs.display === 'none' || cs.visibility === 'hidden' || cs.pointerEvents === 'none' || parseFloat(cs.opacity) <= 0.02) {
+          return false;
+        }
+        let cur = el;
+        for (let i = 0; i < 32 && cur && cur !== document.body && cur !== document.documentElement; i++) {
+          if (cur.hasAttribute && (cur.hasAttribute('hidden') || cur.hasAttribute('inert'))) return false;
+          if (cur.getAttribute && (cur.getAttribute('aria-hidden') === 'true' || cur.getAttribute('data-visible') === 'false')) return false;
+          const acs = getComputedStyle(cur);
+          if (acs.display === 'none' || acs.visibility === 'hidden' || parseFloat(acs.opacity) <= 0.02) return false;
+          cur = cur.parentElement;
+        }
+        const tag = String(el.tagName || '').toUpperCase();
+        const isBrowserHole = Boolean(el.hasAttribute && el.hasAttribute('data-browser-hole'));
+        if ((tag === 'IFRAME' || tag === 'WEBVIEW' || isBrowserHole) && typeof document.elementFromPoint === 'function') {
+          const cx = Math.round(r.left + r.width * 0.5);
+          const cy = Math.round(r.top + r.height * 0.5);
+          const vw = window.innerWidth || 0;
+          const vh = window.innerHeight || 0;
+          if (cx > 0 && cy > 0 && cx < vw && cy < vh) {
+            const hit = document.elementFromPoint(cx, cy);
+            if (
+              hit &&
+              !isOwnHudNode(hit) &&
+              hit !== el &&
+              !(typeof el.contains === 'function' && el.contains(hit)) &&
+              !(typeof hit.contains === 'function' && hit.contains(el))
+            ) {
+              return false;
+            }
+          }
+        }
+        return true;
       } catch {
         return false;
       }
@@ -2175,37 +2212,49 @@
       }
       let bestLeft = Infinity;
       const inputBox = (() => {
-        try { return document.querySelector('[data-testid="agent-input-box"]'); } catch { return null; }
+        try { return findVisibleEl('[data-testid="agent-input-box"]'); } catch { return null; }
+      })();
+      const ibRect = (() => {
+        if (!inputBox) return null;
+        try {
+          const r = inputBox.getBoundingClientRect();
+          return (r && r.width > 40 && r.height > 20) ? r : null;
+        } catch {
+          return null;
+        }
       })();
 
-      // Signal 1: explicit browser-hole / sidecar / webview / side-pane elements
+      // Signal 1: explicit browser-hole / sidecar / webview / aux-pane elements
       try {
         const els = document.querySelectorAll(
-          '[data-browser-hole]:not([data-browser-hole="false"]), ' +
+          '[data-browser-hole]:not([data-browser-hole="false"]):not([data-browser-hole=""]), ' +
           '[data-testid="sidecar-iframe-slot"][data-visible="true"], ' +
-          '[data-testid="sidecar-iframe-slot"], ' +
           'webview, ' +
           'iframe[src^="sidecar://"], ' +
           '[data-testid*="aux-pane" i], ' +
-          '[data-testid*="side-pane" i], ' +
-          '[data-testid*="right-pane" i], ' +
           '[data-testid*="browser-pane" i]'
         );
         for (const el of els) {
           if (!el || isOwnHudNode(el)) continue;
-          if (el.getAttribute && (el.getAttribute('data-visible') === 'false' || el.getAttribute('aria-hidden') === 'true')) continue;
+          if (inputBox && typeof el.contains === 'function' && el.contains(inputBox)) continue;
+          if (el.hasAttribute && el.hasAttribute('data-browser-hole')) {
+            const hv = String(el.getAttribute('data-browser-hole') || '').trim();
+            if (!hv || hv === 'false') continue;
+          }
           if (!isSidePaneElVisible(el)) continue;
           const r = el.getBoundingClientRect();
-          if (isSidePaneCandidateRect(r, vw, vh)) {
-            const outerLeft = expandToOuterRightPaneLeft(el, r, vw, inputBox);
-            if (outerLeft < bestLeft) bestLeft = outerLeft;
+          if (isSidePaneCandidateRect(r, vw, vh, ibRect)) {
+            const outerLeft = expandToOuterRightPaneLeft(el, r, vw, inputBox, ibRect);
+            if ((!ibRect || outerLeft >= ibRect.right - 24) && outerLeft < bestLeft) {
+              bestLeft = outerLeft;
+            }
           }
         }
       } catch {}
 
       // Signal 2: universal split-pane geometry anchored on agent-input-box's right-hand sibling
       try {
-        if (inputBox) {
+        if (inputBox && ibRect) {
           let child = inputBox;
           for (let i = 0; i < 16 && child && child.parentElement && child.parentElement !== document.documentElement; i++) {
             const parent = child.parentElement;
@@ -2220,7 +2269,7 @@
                 if (sib.getAttribute && (sib.getAttribute('data-visible') === 'false' || sib.getAttribute('aria-hidden') === 'true')) continue;
                 if (!isSidePaneElVisible(sib)) continue;
                 const sibRect = sib.getBoundingClientRect();
-                if (sibRect && sibRect.left >= childRect.right - 12 && isSidePaneCandidateRect(sibRect, vw, vh)) {
+                if (sibRect && sibRect.left >= childRect.right - 12 && isSidePaneCandidateRect(sibRect, vw, vh, ibRect)) {
                   const paneEdge = childRect.right <= sibRect.left ? childRect.right : sibRect.left;
                   if (paneEdge < bestLeft) bestLeft = paneEdge;
                   foundSibling = true;
@@ -2237,13 +2286,22 @@
       // Signal 3: authoritative native Electron WebContentsView bounds from main process
       try {
         const ns = hud.nativeSidePane;
-        if (ns && ns.active && Number.isFinite(Number(ns.left)) && Number(ns.left) >= 120 && Number(ns.left) < vw - 140) {
+        if (ns && ns.active && Number.isFinite(Number(ns.left))) {
           const nativeOuterLeft = Math.max(120, Number(ns.left) - 8);
-          if (nativeOuterLeft < bestLeft) bestLeft = nativeOuterLeft;
+          const nativeH = (Number(ns.bottom) > Number(ns.top)) ? (Number(ns.bottom) - Number(ns.top)) : vh;
+          const nativeRect = {
+            left: nativeOuterLeft,
+            right: vw,
+            width: vw - nativeOuterLeft,
+            height: nativeH
+          };
+          if (isSidePaneCandidateRect(nativeRect, vw, vh, ibRect) && nativeOuterLeft < bestLeft) {
+            bestLeft = nativeOuterLeft;
+          }
         }
       } catch {}
 
-      if (Number.isFinite(bestLeft) && bestLeft < vw - 140) {
+      if (Number.isFinite(bestLeft) && bestLeft < vw - 160 && (!ibRect || bestLeft >= ibRect.right - 24)) {
         return { active: true, left: Math.round(bestLeft), inset: Math.max(0, Math.round(vw - bestLeft)) };
       }
       return { active: false, left: vw, inset: 0 };
@@ -4730,9 +4788,17 @@
               }
             }).catch(() => {});
           } else if (act === 'toggle-avoid-side-pane') {
-            savePrefsPatch({ avoidSidePane: hud.prefs.avoidSidePane === false });
+            const nextAvoid = hud.prefs.avoidSidePane === false;
+            if (!nextAvoid) {
+              hud.nativeSidePane = { active: false, left: 0, rightInset: 0, top: 0, bottom: 0, ts: 0 };
+              hud.lastSidePaneInset = 0;
+            }
+            savePrefsPatch({ avoidSidePane: nextAvoid });
             applyPetPositionFromAnchor();
             renderSettingsPanel();
+            if (nextAvoid && typeof hud.refreshNativeSidePane === 'function') {
+              hud.refreshNativeSidePane(true);
+            }
           } else if (act === 'toggle-avoid-scrollbar') {
             savePrefsPatch({ avoidScrollbar: !hud.prefs.avoidScrollbar });
             applyPetPositionFromAnchor();
@@ -5778,6 +5844,7 @@
             sidePaneIpcInFlight = false;
           }
         };
+        hud.refreshNativeSidePane = queryNativeSidePaneBounds;
 
         const scheduleNativeSidePaneQuery = (delayMs = 160) => {
           if (hud.sidePaneIpcTimer) return;
@@ -5812,7 +5879,7 @@
           if (typeof ResizeObserver !== 'function') return;
           let target = null;
           try {
-            const inputBox = document.querySelector('[data-testid="agent-input-box"]');
+            const inputBox = findVisibleEl('[data-testid="agent-input-box"]');
             if (inputBox) {
               const vw = Math.max(200, window.innerWidth || 1280);
               const vh = Math.max(200, window.innerHeight || 800);

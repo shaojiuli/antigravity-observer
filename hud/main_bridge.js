@@ -58,6 +58,7 @@
       bubbleScale: 1,
       bubbleFontScale: 1,
       bubbleAutoHideSec: 8,
+      turnCostAutoHideSec: 10,
       bubbleStyle: 'text',
       openSidecarShortcut: 'off',
       pinObserverToolbar: false,
@@ -222,8 +223,12 @@
         : DEFAULT_PREFS.bubbleFontScale;
       const bAuto = Number(merged.bubbleAutoHideSec);
       merged.bubbleAutoHideSec = Number.isFinite(bAuto)
-        ? (bAuto <= 0 ? 0 : Math.max(3, Math.min(60, Math.round(bAuto))))
+        ? (bAuto <= 0 ? 0 : Math.max(1, Math.min(60, Math.round(bAuto))))
         : DEFAULT_PREFS.bubbleAutoHideSec;
+      const tAuto = Number(merged.turnCostAutoHideSec);
+      merged.turnCostAutoHideSec = Number.isFinite(tAuto)
+        ? (tAuto <= 0 ? 0 : Math.max(1, Math.min(60, Math.round(tAuto))))
+        : DEFAULT_PREFS.turnCostAutoHideSec;
       merged.bubbleStyle = merged.bubbleStyle === 'bars' ? 'bars' : 'text';
       merged.openSidecarShortcut = ['middle-click', 'both'].includes(merged.openSidecarShortcut)
         ? 'middle-click'
@@ -1951,22 +1956,45 @@
     }
 
     let _cachedWcvMods = null;
+    function tryRequireDistMod(name) {
+      try { return require('./' + name); } catch {}
+      const distDirs = [];
+      try {
+        if (electron && electron.app && typeof electron.app.getAppPath === 'function') {
+          const ap = electron.app.getAppPath();
+          if (ap) distDirs.push(path.join(ap, 'dist'));
+        }
+      } catch {}
+      try {
+        if (require.main && require.main.filename) {
+          distDirs.push(path.dirname(require.main.filename));
+        }
+      } catch {}
+      for (const dir of distDirs) {
+        try {
+          return require(path.join(dir, name));
+        } catch {}
+      }
+      return null;
+    }
+
     function getAntigravityWcvModules() {
       if (_cachedWcvMods) return _cachedWcvMods;
-      let utilsMod = null;
-      let registryMod = null;
-      let zOrderMod = null;
-      try { utilsMod = require('./utils'); } catch {}
-      try { registryMod = require('./wcvBrowserRegistry'); } catch {}
-      try { zOrderMod = require('./wcvZOrderController'); } catch {}
-      _cachedWcvMods = { utils: utilsMod, wcvBrowserRegistry: registryMod, wcvZOrderController: zOrderMod };
-      return _cachedWcvMods;
+      const utilsMod = tryRequireDistMod('utils');
+      const registryMod = tryRequireDistMod('wcvBrowserRegistry');
+      const zOrderMod = tryRequireDistMod('wcvZOrderController');
+      const result = { utils: utilsMod, wcvBrowserRegistry: registryMod, wcvZOrderController: zOrderMod };
+      if (utilsMod || registryMod || zOrderMod) {
+        _cachedWcvMods = result;
+      }
+      return result;
     }
 
     function resolveSenderHubWindow(event) {
       const mods = getAntigravityWcvModules();
       const utilsMod = mods && mods.utils;
       const BrowserWindow = electron && electron.BrowserWindow;
+      const BaseWindow = electron && electron.BaseWindow;
       let win = null;
       try {
         if (utilsMod && typeof utilsMod.resolveHubWindowFromWebContents === 'function' && event && event.sender) {
@@ -1978,8 +2006,26 @@
         if (!win && utilsMod && typeof utilsMod.getFocusedHubWindow === 'function') {
           win = utilsMod.getFocusedHubWindow() || null;
         }
+        if (!win && BaseWindow && typeof BaseWindow.getFocusedWindow === 'function') {
+          win = BaseWindow.getFocusedWindow() || null;
+        }
         if (!win && BrowserWindow && typeof BrowserWindow.getFocusedWindow === 'function') {
           win = BrowserWindow.getFocusedWindow() || null;
+        }
+        if (!win && BaseWindow && typeof BaseWindow.getAllWindows === 'function' && event && event.sender) {
+          const allWins = BaseWindow.getAllWindows() || [];
+          for (const w of allWins) {
+            if (!w || (typeof w.isDestroyed === 'function' && w.isDestroyed())) continue;
+            if (w.webContents === event.sender) {
+              win = w;
+              break;
+            }
+            const kids = w.contentView && Array.isArray(w.contentView.children) ? w.contentView.children : [];
+            if (kids.some((c) => c && c.webContents === event.sender)) {
+              win = w;
+              break;
+            }
+          }
         }
         if (win && typeof win.isDestroyed === 'function' && win.isDestroyed()) {
           win = null;
@@ -2053,26 +2099,41 @@
         if (b) dipRects.push(b);
       };
 
-      try {
-        if (registry && typeof registry.getEntriesForWindow === 'function') {
-          const entries = registry.getEntriesForWindow(win) || [];
-          for (const entry of entries) {
-            if (!entry || !entry.visible) continue;
-            const rawB = entry.boundsDip || entry.appliedBoundsDip || (entry.view && typeof entry.view.getBounds === 'function' ? entry.view.getBounds() : null);
-            pushGuestBounds(rawB, entry.view || entry);
-          }
+      const clipView = (() => {
+        try {
+          return utilsMod && typeof utilsMod.getHubClipView === 'function' ? utilsMod.getHubClipView(win) : null;
+        } catch {
+          return null;
         }
-      } catch {}
+      })();
 
-      try {
-        const hubView = utilsMod && typeof utilsMod.getHubView === 'function' ? utilsMod.getHubView(win) : null;
-        const curtainView = utilsMod && typeof utilsMod.getHubCurtainView === 'function' ? utilsMod.getHubCurtainView(win) : null;
-        const catcherView = utilsMod && typeof utilsMod.getHubCatcherView === 'function' ? utilsMod.getHubCatcherView(win) : null;
-        const clipView = utilsMod && typeof utilsMod.getHubClipView === 'function' ? utilsMod.getHubClipView(win) : null;
-        const excluded = new Set([hubView, curtainView, catcherView, clipView].filter(Boolean));
+      if (registry) {
+        try {
+          if (clipView && typeof clipView.getVisible === 'function' && clipView.getVisible() === false) {
+            return { active: false, left: Math.round(cssVw), rightInset: 0, top: 0, bottom: 0, rects: [] };
+          }
+          if (typeof registry.getVisibleEntryForWindow === 'function') {
+            const active = registry.getVisibleEntryForWindow(win);
+            if (active && !active.htmlFullscreen && active.shownInVisibleClip !== false) {
+              pushGuestBounds(active.boundsDip, active.view || active);
+            }
+          } else if (typeof registry.getEntriesForWindow === 'function') {
+            const entries = registry.getEntriesForWindow(win) || [];
+            for (const entry of entries) {
+              if (!entry || !entry.visible || entry.htmlFullscreen || entry.shownInVisibleClip === false) continue;
+              const rawB = entry.boundsDip || entry.appliedBoundsDip;
+              pushGuestBounds(rawB, entry.view || entry);
+            }
+          }
+        } catch {}
+      } else if (utilsMod) {
+        try {
+          const hubView = typeof utilsMod.getHubView === 'function' ? utilsMod.getHubView(win) : null;
+          const curtainView = typeof utilsMod.getHubCurtainView === 'function' ? utilsMod.getHubCurtainView(win) : null;
+          const catcherView = typeof utilsMod.getHubCatcherView === 'function' ? utilsMod.getHubCatcherView(win) : null;
+          const excluded = new Set([hubView, curtainView, catcherView, clipView].filter(Boolean));
 
-        const inspectChildren = (container) => {
-          const kids = container && Array.isArray(container.children) ? container.children : [];
+          const kids = win.contentView && Array.isArray(win.contentView.children) ? win.contentView.children : [];
           for (const child of kids) {
             if (!child || excluded.has(child) || seenViews.has(child)) continue;
             try {
@@ -2082,19 +2143,10 @@
               }
             } catch {}
           }
-        };
+        } catch {}
+      }
 
-        if (win.contentView) inspectChildren(win.contentView);
-        if (clipView) {
-          let clipVisible = true;
-          try {
-            if (typeof clipView.getVisible === 'function' && clipView.getVisible() === false) clipVisible = false;
-          } catch {}
-          if (clipVisible) inspectChildren(clipView);
-        }
-      } catch {}
-
-      const minHeight = Math.max(140, cssVh * 0.35);
+      const minHeight = Math.max(180, cssVh * 0.35);
       const rects = [];
       for (const b of dipRects) {
         const left = b.x / zoom;
@@ -2102,7 +2154,7 @@
         const width = b.width / zoom;
         const height = b.height / zoom;
         const right = left + width;
-        if (width >= 140 && height >= minHeight && left >= 120 && right >= cssVw - 64 && width <= cssVw - 120) {
+        if (width >= 160 && height >= minHeight && left >= 180 && right >= cssVw - 64 && width <= cssVw - 180) {
           rects.push({
             left: Math.round(left),
             top: Math.round(top),

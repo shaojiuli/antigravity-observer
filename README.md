@@ -1,8 +1,8 @@
-# Gemini 猫娘观察台 · 反重力观察窗（个人定制分支 · 基于 Antigravity Observer v1.5.0）
+# Gemini 猫娘观察台 · 反重力观察窗（个人定制分支 · 基于 Antigravity Observer v1.5.2）
 
 > [!NOTE]
 > ### 🙏 致谢与来源声明
-> 本分支基于原作者 **[yunjuanyunshu114-byte/antigravity-observer](https://github.com/yunjuanyunshu114-byte/antigravity-observer)**（`v1.5.0` / `82afe8e`）创建并独立维护。非常感谢原作者打造并持续维护这么好用、精致的开源项目！
+> 本分支基于原作者 **[yunjuanyunshu114-byte/antigravity-observer](https://github.com/yunjuanyunshu114-byte/antigravity-observer)**（`v1.5.2` / `1a4b069`）创建并独立维护。非常感谢原作者打造并持续维护这么好用、精致的开源项目！
 >
 > ### ✨ 本个人分支与原仓库的主要差异
 > 1. **新增「额度统计」完整面板**：
@@ -26,7 +26,7 @@
 
 > 原仓库说明：专为 **Google Antigravity**（已实测适配 `2.35.2`）打造的应用内紧贴右下角 **Gemini 猫娘桌面挂件**与**上下文 / Token / 额度观察窗**（GitHub 仓库：`antigravity-observer`，插件 ID：`gemini-neko-cockpit`，兼容保留 `AG_ZH` 中文汉化补丁）。
 
-[![version](https://img.shields.io/badge/version-v1.5.0-6366f1.svg)](https://github.com/yunjuanyunshu114-byte/antigravity-observer/releases)
+[![version](https://img.shields.io/badge/version-v1.5.2-6366f1.svg)](https://github.com/yunjuanyunshu114-byte/antigravity-observer/releases)
 [![Antigravity](https://img.shields.io/badge/Antigravity-2.35.2-8b5cf6.svg)](https://github.com/yunjuanyunshu114-byte/antigravity-observer)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-10b981.svg)](#第二步执行安装)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
@@ -37,7 +37,16 @@
 
 ---
 
-## 📋 v1.5.0 版本特性总览
+## 📋 v1.5.2 版本特性总览
+
+### ✨ v1.5.2 重点更新
+- **修复欢迎页/新对话/全页插件视图猫娘误贴左侧栏问题**：新增聊天输入区右侧几何不变量校验、隐藏/遮挡 `sidecar-iframe-slot` 与祖先透明度/可见性链检查，过滤空 `data-browser-hole` 与全页视图误判，并收窄过度宽泛的侧边栏选择器。
+- **修复 `ag-plugin-hub` 运行模式下原生 WCV 侧栏检测与弹窗层级保护**：`main_bridge.js` 支持从 `app.getAppPath()` / `require.main` 动态解析 Antigravity 原生 `utils`、`wcvBrowserRegistry`、`wcvZOrderController` 模块，并完善 `BaseWindow` 查找与 3 层 `clipView` 后台流式标签过滤。
+- **偏好校验与安装/自检稳定性修复**：补齐 `main_bridge.js` 对 `turnCostAutoHideSec` 的默认值与范围校验；`setup.cjs` 同步时自动保留 `show_in_toolbar` 并同步 `ag-hub-resolved.json`，自检（`--doctor`）新增识别 `ag-plugin-hub` 运行态。
+
+### ✨ v1.5.1 重点更新
+- **思考气泡经典文本卡片 UI 重构**：升级思考气泡经典文本模式（`.gn-th-quota-card`），采用渐变描边与四角星光椭圆、渐变大号剩余额度数字、迷你进度条与圆角「周剩余」胶囊展示。
+- **右侧边栏智能避让停靠与弹窗层级保护**：默认开启 **`📐 避让右侧边栏`**，自动检测内置浏览器原生 `WebContentsView`、Sidecar 与分屏侧边栏并左移停靠至对话区右边缘；打开全屏观察弹窗或拖拽时临时协调原生视图层级，避免被遮挡。
 
 ### ✨ v1.5.0 重点更新
 - **Antigravity 原生风格 UI 重构 & 气泡默认回归经典文本**：重构挂件右键浮窗、设置面板、热力图与观察弹窗视觉规范，对齐 Antigravity 原生深色极简风格（中性表面/边框、单色线性图标、4px 细进度条与细滚动条）；思考气泡默认回归经典文本模式，并保留进度条模式一键切换。
@@ -138,14 +147,14 @@
 
 ### 第一步：下载源码
 
-方式 A — 使用 Git 克隆（推荐，后续方便 `git pull` 更新）：
+方式 A — 使用 Git 克隆本个人分支（推荐，后续方便 `git pull` 更新）：
 ```bash
-git clone https://github.com/yunjuanyunshu114-byte/antigravity-observer.git
+git clone -b personal/v1.5.0-quota-stats https://github.com/shaojiuli/antigravity-observer.git
 cd antigravity-observer
 ```
 
 方式 B — 直接下载压缩包：
-在 GitHub 本仓库页面右上角点击 **Code → Download ZIP**，解压到本地文件夹（支持含中文的目录路径）。
+在 GitHub 本仓库页面右上角点击 **Code → Download ZIP**（或在 **Releases** 下载源码包），解压到本地文件夹（支持含中文的目录路径）。
 
 ### 第二步：执行安装
 
@@ -292,7 +301,7 @@ git pull origin main
 │   └── SKILL.md                     # 对话内快捷调用 Antigravity Skill
 ├── src/
 │   └── asar_patcher.js              # ASAR 无损重写与 SHA-256 块校验器
-├── plugin.json                      # Antigravity 插件元信息 (v1.5.0)
+├── plugin.json                      # Antigravity 插件元信息 (v1.5.2)
 ├── setup.cjs                        # 安装 / 暂存 / 状态检查 / 自检 / 卸载主程序
 ├── LICENSE                          # MIT 开源许可证
 ├── 双击安装观察窗补丁.bat             # Windows 一键安装脚本

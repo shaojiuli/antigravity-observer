@@ -174,6 +174,27 @@ function installSidecarPlugin() {
     fs.readFileSync(path.join(REPO_ROOT, 'sidecars', 'neko-cockpit', 'sidecar.json'), 'utf8')
   );
   sidecarManifest.command = nodeBin;
+  // Preserve show_in_toolbar preference if already pinned by the user
+  try {
+    let keepPinned = false;
+    const existingManifestPath = path.join(SIDECAR_DEST_DIR, 'sidecar.json');
+    if (fs.existsSync(existingManifestPath)) {
+      const existingManifest = JSON.parse(fs.readFileSync(existingManifestPath, 'utf8'));
+      if (existingManifest && existingManifest.ui_config && Array.isArray(existingManifest.ui_config.views) && existingManifest.ui_config.views[0] && existingManifest.ui_config.views[0].show_in_toolbar === true) {
+        keepPinned = true;
+      }
+    }
+    const prefsPath = path.join(PLUGIN_DEST_DIR, 'hud_prefs.json');
+    if (!keepPinned && fs.existsSync(prefsPath)) {
+      const savedPrefs = JSON.parse(fs.readFileSync(prefsPath, 'utf8'));
+      if (savedPrefs && savedPrefs.pinObserverToolbar === true) {
+        keepPinned = true;
+      }
+    }
+    if (keepPinned && sidecarManifest.ui_config && Array.isArray(sidecarManifest.ui_config.views) && sidecarManifest.ui_config.views[0]) {
+      sidecarManifest.ui_config.views[0].show_in_toolbar = true;
+    }
+  } catch {}
   fs.writeFileSync(
     path.join(SIDECAR_DEST_DIR, 'sidecar.json'),
     JSON.stringify(sidecarManifest, null, 2) + '\n',
@@ -217,6 +238,21 @@ function installSidecarPlugin() {
     }
     if (syncedCount > 0) {
       console.log(`[gemini-neko-cockpit] Synced ${syncedCount} files to existing Plugin Hub copy: ${hubPluginDir}`);
+    }
+    const resolvedPath = path.join(hubPluginDir, 'ag-hub-resolved.json');
+    if (fs.existsSync(resolvedPath)) {
+      try {
+        const resolved = JSON.parse(fs.readFileSync(resolvedPath, 'utf8'));
+        const repoPlugin = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'plugin.json'), 'utf8'));
+        const bridgeSrc = fs.readFileSync(path.join(REPO_ROOT, 'hud', 'main_bridge.js'), 'utf8');
+        const ipcChannels = Array.from(
+          new Set([...bridgeSrc.matchAll(/ipcMain\.handle\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]))
+        ).sort();
+        if (repoPlugin.version) resolved.version = repoPlugin.version;
+        if (repoPlugin.description) resolved.description = repoPlugin.description;
+        if (ipcChannels.length > 0) resolved.ipcChannels = ipcChannels;
+        fs.writeFileSync(resolvedPath, JSON.stringify(resolved, null, 2) + '\n', 'utf8');
+      } catch {}
     }
   }
 
@@ -346,9 +382,21 @@ function checkAsarStatus(resourcesDir) {
     asarExists: false,
     hudMainPatched: false,
     hudPreloadPatched: false,
+    hubBootstrapPatched: false,
+    hubPluginActive: false,
     zhLocalizationIntact: false,
     stagedReady: false
   };
+  try {
+    const hubHome = process.env.AG_PLUGIN_HUB_HOME || path.join(os.homedir(), '.ag-plugin-hub');
+    const hubStatePath = path.join(hubHome, 'state.json');
+    const hubPreloadPath = path.join(hubHome, 'plugins', PLUGIN_ID, 'hud', 'preload_hud.js');
+    if (fs.existsSync(hubStatePath) && fs.existsSync(hubPreloadPath)) {
+      const hubState = JSON.parse(fs.readFileSync(hubStatePath, 'utf8'));
+      const st = hubState && hubState.runtimeStatuses && hubState.runtimeStatuses[PLUGIN_ID];
+      out.hubPluginActive = Boolean(st && st.status === 'active');
+    }
+  } catch {}
   if (!resourcesDir) return out;
   const asarPath = path.join(resourcesDir, 'app.asar');
   const stagedPath = path.join(resourcesDir, 'app.asar.neko-staged');
@@ -359,13 +407,18 @@ function checkAsarStatus(resourcesDir) {
     const layout = readAsarLayout(asarPath);
     const mainFile = layout.files.get('dist/main.js');
     const preloadFile = layout.files.get('dist/preload.js');
+    let hubMain = false;
+    let hubPreload = false;
     if (mainFile && mainFile.body) {
       out.hudMainPatched = mainFile.body.includes(Buffer.from(HUD_BEGIN, 'utf8'));
+      hubMain = mainFile.body.includes(Buffer.from('AG_PLUGIN_HUB_MAIN_BEGIN', 'utf8'));
     }
     if (preloadFile && preloadFile.body) {
       out.hudPreloadPatched = preloadFile.body.includes(Buffer.from(HUD_BEGIN, 'utf8'));
+      hubPreload = preloadFile.body.includes(Buffer.from('AG_PLUGIN_HUB_PRELOAD_BEGIN', 'utf8'));
       out.zhLocalizationIntact = preloadFile.body.includes(Buffer.from('AG_ZH_BEGIN:engine', 'utf8'));
     }
+    out.hubBootstrapPatched = hubMain && hubPreload;
   } catch {}
   return out;
 }
@@ -436,12 +489,17 @@ async function runDoctor(args, resourcesDir) {
     {
       id: 'neko_window_hud_patch',
       title: 'In-Window Context Observer & Input Stats Bar ASAR Bridge',
-      status: asarStatus.hudMainPatched && asarStatus.hudPreloadPatched ? 'pass' : (asarStatus.stagedReady ? 'warn' : 'fail'),
+      status:
+        (asarStatus.hudMainPatched && asarStatus.hudPreloadPatched) || (asarStatus.hubBootstrapPatched && asarStatus.hubPluginActive)
+          ? 'pass'
+          : (asarStatus.stagedReady ? 'warn' : 'fail'),
       detail: asarStatus.hudMainPatched && asarStatus.hudPreloadPatched
         ? `Patched inside app.asar (AG_ZH intact: ${asarStatus.zhLocalizationIntact})`
-        : (asarStatus.stagedReady
-            ? 'Candidate ASAR staged; run 双击安装观察窗补丁.bat while Antigravity is closed to apply.'
-            : 'ASAR bridge not installed yet.')
+        : (asarStatus.hubBootstrapPatched && asarStatus.hubPluginActive
+            ? 'Active via ag-plugin-hub runtime (app.asar hub bootstrap intact)'
+            : (asarStatus.stagedReady
+                ? 'Candidate ASAR staged; run 双击安装观察窗补丁.bat while Antigravity is closed to apply.'
+                : 'ASAR bridge not installed yet.'))
     },
     ...(diag.contracts || [])
   ];
