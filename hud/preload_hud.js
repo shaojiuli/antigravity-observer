@@ -1524,6 +1524,8 @@
         bubbleAutoHideSec: 8,
         turnCostAutoHideSec: 10,
         bubbleStyle: 'text',
+        observerTabs: ['current', 'history', 'quota'],
+        observerDefaultTab: 'current',
         openSidecarShortcut: 'off',
         pinObserverToolbar: false,
         opacity: 1,
@@ -4080,6 +4082,43 @@
             <input type="range" class="gn-range" min="6" max="48" step="2" value="${curScrollbarMargin}" data-gn-range="scrollbarMargin" />
           ` : ''}
         </div>
+
+        <div class="gn-set-row">
+          <div class="gn-set-label"><span>📑 观察台页面</span><span style="font-size:10px;opacity:.65;">至少保留 1 个</span></div>
+          <div class="gn-chip-row">
+            ${[
+              ['current', '当前对话'],
+              ['history', '历史记录'],
+              ['quota', '额度统计']
+            ].map(([tk, lbl]) => {
+              const enabledTabs = Array.isArray(hud.prefs.observerTabs) && hud.prefs.observerTabs.length > 0
+                ? hud.prefs.observerTabs
+                : ['current', 'history', 'quota'];
+              const isOn = enabledTabs.includes(tk);
+              const isOnly = isOn && enabledTabs.length <= 1;
+              return `<button type="button" class="gn-chip ${isOn ? 'is-active' : ''}" data-gn-observer-tab="${tk}" ${isOnly ? 'title="至少保留一个显示页面"' : ''}>${isOn ? '✓ ' : ''}${lbl}</button>`;
+            }).join('')}
+          </div>
+          <div class="gn-set-label" style="margin-top:8px;"><span>打开时默认显示</span></div>
+          <div class="gn-chip-row">
+            ${[
+              ['current', '当前对话'],
+              ['history', '历史记录'],
+              ['quota', '额度统计']
+            ].filter(([tk]) => {
+              const enabledTabs = Array.isArray(hud.prefs.observerTabs) && hud.prefs.observerTabs.length > 0
+                ? hud.prefs.observerTabs
+                : ['current', 'history', 'quota'];
+              return enabledTabs.includes(tk);
+            }).map(([tk, lbl]) => {
+              const enabledTabs = Array.isArray(hud.prefs.observerTabs) && hud.prefs.observerTabs.length > 0
+                ? hud.prefs.observerTabs
+                : ['current', 'history', 'quota'];
+              const defTab = enabledTabs.includes(hud.prefs.observerDefaultTab) ? hud.prefs.observerDefaultTab : enabledTabs[0];
+              return `<button type="button" class="gn-chip ${defTab === tk ? 'is-active' : ''}" data-gn-observer-default-tab="${tk}">${lbl}</button>`;
+            }).join('')}
+          </div>
+        </div>
       `;
     }
 
@@ -4972,6 +5011,41 @@
           return;
         }
 
+        const obsTabEl = e.target && e.target.closest ? e.target.closest('[data-gn-observer-tab]') : null;
+        if (obsTabEl) {
+          e.stopPropagation();
+          const tKey = obsTabEl.getAttribute('data-gn-observer-tab');
+          const order = ['current', 'history', 'quota'];
+          if (order.includes(tKey)) {
+            const cur = Array.isArray(hud.prefs.observerTabs) && hud.prefs.observerTabs.length > 0
+              ? hud.prefs.observerTabs.filter((x) => order.includes(x))
+              : order.slice();
+            let next;
+            if (cur.includes(tKey)) {
+              if (cur.length <= 1) return;
+              next = cur.filter((x) => x !== tKey);
+            } else {
+              next = order.filter((x) => x === tKey || cur.includes(x));
+            }
+            const nextDefault = next.includes(hud.prefs.observerDefaultTab) ? hud.prefs.observerDefaultTab : next[0];
+            savePrefsPatch({ observerTabs: next, observerDefaultTab: nextDefault });
+            renderSettingsPanel();
+          }
+          return;
+        }
+        const obsDefEl = e.target && e.target.closest ? e.target.closest('[data-gn-observer-default-tab]') : null;
+        if (obsDefEl) {
+          e.stopPropagation();
+          const tKey = obsDefEl.getAttribute('data-gn-observer-default-tab');
+          const cur = Array.isArray(hud.prefs.observerTabs) && hud.prefs.observerTabs.length > 0
+            ? hud.prefs.observerTabs
+            : ['current', 'history', 'quota'];
+          if (cur.includes(tKey)) {
+            savePrefsPatch({ observerDefaultTab: tKey });
+            renderSettingsPanel();
+          }
+          return;
+        }
         const pickFrameEl = e.target && e.target.closest ? e.target.closest('[data-gn-pick-frame]') : null;
         if (pickFrameEl) {
           e.stopPropagation();

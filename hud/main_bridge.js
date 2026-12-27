@@ -60,6 +60,8 @@
       bubbleAutoHideSec: 8,
       turnCostAutoHideSec: 10,
       bubbleStyle: 'text',
+      observerTabs: ['current', 'history', 'quota'],
+      observerDefaultTab: 'current',
       openSidecarShortcut: 'off',
       pinObserverToolbar: false,
       opacity: 1,
@@ -228,6 +230,16 @@
         ? (tAuto <= 0 ? 0 : Math.max(1, Math.min(60, Math.round(tAuto))))
         : DEFAULT_PREFS.turnCostAutoHideSec;
       merged.bubbleStyle = merged.bubbleStyle === 'bars' ? 'bars' : 'text';
+      const VALID_OBSERVER_TABS = ['current', 'history', 'quota'];
+      const rawTabs = Array.isArray(merged.observerTabs) ? merged.observerTabs : DEFAULT_PREFS.observerTabs;
+      const cleanTabs = [];
+      for (const t of rawTabs) {
+        if (VALID_OBSERVER_TABS.includes(t) && !cleanTabs.includes(t)) cleanTabs.push(t);
+      }
+      merged.observerTabs = cleanTabs.length > 0 ? cleanTabs : ['current', 'history', 'quota'];
+      merged.observerDefaultTab = merged.observerTabs.includes(merged.observerDefaultTab)
+        ? merged.observerDefaultTab
+        : merged.observerTabs[0];
       merged.openSidecarShortcut = ['middle-click', 'both'].includes(merged.openSidecarShortcut)
         ? 'middle-click'
         : 'off';

@@ -1,3 +1,24 @@
+# Gemini 猫娘观察台 · 个人补充分支（基于 Antigravity Observer）
+
+> [!IMPORTANT]
+> ### 本分支是一个个人版的补充分支，需先下载/安装原插件
+> - **原插件仓库**：**[yunjuanyunshu114-byte/antigravity-observer](https://github.com/yunjuanyunshu114-byte/antigravity-observer)**（请先从原仓库下载并安装基础插件，再按需覆盖本分支文件）。
+> - **分层结构（基于 `origin/main` `v1.5.2`）**：
+>   1. **底层**：原仓库最新版 `origin/main`
+>   2. **中间层（已向原仓库提交 PR，合并后自动消解）**：
+>      - PR #32（`feat/history-model-chip`）：历史记录每轮模型名、思考档位与品牌图标（默认简称，可一键切换/隐藏）
+>      - PR #33（`fix/subagent-turn-quota-tracking`）：子代理、多段唤醒、`swarm_wait` 休眠及跨重置窗口的额度与 Token 统计修复
+>   3. **顶层（本个人补充分支唯一保留的定制功能）**：
+>      - **侧边栏三栏 Tab**：**`当前对话 | 历史记录 | 额度统计`**（移除顶栏右上角重复圆圈额度按钮，挂件设置底部可自定义显示/默认 Tab）
+>      - **「额度统计」核心面板**：`quota_history.json` 历史持久化、ResetGemini RSS 突发重置联动、可折叠阶梯式面积趋势图、按天/按周消耗明细卡片（同日重置合并行、小时刻度线、重置倒计时与用量预测）、黑白双主题自适应
+>
+> 除以上补充分支内容外，其余功能、运行方式与文档均以原仓库为准。
+>
+> **额度统计面板预览：**
+> ![额度统计面板预览](https://raw.githubusercontent.com/shaojiuli/antigravity-observer/assets/pr-preview/personal-quota-stats-preview.png)
+
+---
+
 # Gemini 猫娘观察台 · 反重力观察窗（Antigravity Observer v1.5.2）
 
 > 专为 **Google Antigravity**（已实测适配 `2.35.2`）打造的应用内紧贴右下角 **Gemini 猫娘桌面挂件**与**上下文 / Token / 额度观察窗**（GitHub 仓库：`antigravity-observer`，插件 ID：`gemini-neko-cockpit`，兼容保留 `AG_ZH` 中文汉化补丁）。
