@@ -21,6 +21,7 @@ const APP_CANDIDATES = ['antigravity', 'antigravity-ide', 'antigravity-cli'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SENDER_UUID_RE = /\bsender=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![/a-z0-9_-])/i;
 const CHILD_CONV_RE = /\bconversation(?:Id|_id)?["'\s:=]+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i;
+const SWARM_WAIT_PARKED_RE = /(?:^|[\r\n])\s*Waiting for (?:a message that|any message posted\b)/i;
 const GIT_COMMIT_OUT_RE = /\[[\w./-]+(?:\s+\([^)]+\))?\s+([0-9a-f]{7,12})\]/g;
 
 const FALLBACK_PRELOAD_JS = `(function() {
@@ -1278,6 +1279,8 @@ function createEmptyEntry(convId) {
     lastStepStatus: '',
     lastStepHasToolCalls: false,
     lastStepIsCompletedReply: false,
+    lastStepIsParkedWait: false,
+    lastPlannerCalledSwarmWait: false,
     lastStepWaitKind: '',
     lastStepWaitDelayMs: 0,
     lastStepWaitToolName: '',
@@ -1405,6 +1408,7 @@ function isEntryThinking(entry, nowMs = Date.now()) {
   if (!lastAct || nowMs - lastAct > 180000) return false;
   if (entry.awaitingHandoffResponse) return true;
   if (entry.lastStepStatus === 'RUNNING') return true;
+  if (entry.lastStepType === 'GENERIC' && entry.lastStepIsParkedWait) return false;
   if (
     entry.lastStepType === 'USER_INPUT' ||
     entry.lastStepType === 'GENERIC' ||
@@ -1445,13 +1449,19 @@ function processTranscriptLine(entry, line, isFirstLine, fallbackMtimeMs = 0, st
     const sIdx = parseInt(fastStepMatch[1], 10);
     if (Number.isFinite(sIdx) && sIdx + 1 > (entry.stepCount || 0)) entry.stepCount = sIdx + 1;
   }
-  if (hasGeneric && !hasSubagentCreation) {
+  if (
+    hasGeneric &&
+    !hasSubagentCreation &&
+    !entry.lastPlannerCalledSwarmWait &&
+    !line.includes('Waiting for ')
+  ) {
     entry.lastStepType = 'GENERIC';
     entry.lastStepStatus = line.includes('"status":"RUNNING"')
       ? 'RUNNING'
       : (line.includes('"status":"ERROR"') ? 'ERROR' : 'DONE');
     entry.lastStepHasToolCalls = false;
     entry.lastStepIsCompletedReply = false;
+    entry.lastStepIsParkedWait = false;
     entry.lastStepWaitKind = '';
     entry.lastStepWaitDelayMs = 0;
     entry.lastStepWaitToolName = '';
@@ -1477,6 +1487,8 @@ function processTranscriptLine(entry, line, isFirstLine, fallbackMtimeMs = 0, st
     entry.lastStepStatus = 'ERROR';
     entry.lastStepHasToolCalls = false;
     entry.lastStepIsCompletedReply = false;
+    entry.lastStepIsParkedWait = false;
+    entry.lastPlannerCalledSwarmWait = false;
     entry.lastStepWaitKind = '';
     entry.lastStepWaitDelayMs = 0;
     entry.lastStepWaitToolName = '';
@@ -1541,6 +1553,8 @@ function processTranscriptLine(entry, line, isFirstLine, fallbackMtimeMs = 0, st
         entry.lastStepStatus = typeof obj.status === 'string' ? obj.status : 'DONE';
         entry.lastStepHasToolCalls = false;
         entry.lastStepIsCompletedReply = false;
+        entry.lastStepIsParkedWait = false;
+        entry.lastPlannerCalledSwarmWait = false;
         entry.lastStepWaitKind = '';
         entry.lastStepWaitDelayMs = 0;
         entry.lastStepWaitToolName = '';
@@ -1562,6 +1576,8 @@ function processTranscriptLine(entry, line, isFirstLine, fallbackMtimeMs = 0, st
       entry.lastStepStatus = typeof obj.status === 'string' ? obj.status : 'DONE';
       entry.lastStepHasToolCalls = false;
       entry.lastStepIsCompletedReply = false;
+      entry.lastStepIsParkedWait = false;
+      entry.lastPlannerCalledSwarmWait = false;
       entry.lastStepWaitKind = '';
       entry.lastStepWaitDelayMs = 0;
       entry.lastStepWaitToolName = '';
@@ -1627,6 +1643,8 @@ function processTranscriptLine(entry, line, isFirstLine, fallbackMtimeMs = 0, st
     entry.lastStepType = 'PLANNER_RESPONSE';
     entry.lastStepStatus = stepStatus;
     entry.lastStepHasToolCalls = hasTools;
+    entry.lastPlannerCalledSwarmWait = hasTools && obj.tool_calls.some((t) => /swarm_wait/i.test(String((t && t.name) || '')));
+    entry.lastStepIsParkedWait = false;
     entry.lastStepWaitKind = waitSpec.kind;
     entry.lastStepWaitDelayMs = waitSpec.delayMs;
     entry.lastStepWaitToolName = waitSpec.toolName || '';
@@ -1813,6 +1831,8 @@ function processTranscriptLine(entry, line, isFirstLine, fallbackMtimeMs = 0, st
     if (isRepeatStep) return false;
     if (stepIdx >= 0) entry.lastParsedStepIndex = stepIdx;
     entry.lastStepIsCompletedReply = false;
+    entry.lastStepIsParkedWait = false;
+    entry.lastPlannerCalledSwarmWait = false;
     entry.compactCount += 1;
     entry.promptsSinceLastCompact = 0;
     if (entry.lastPlannerTokens > 0) {
@@ -1860,10 +1880,20 @@ function processTranscriptLine(entry, line, isFirstLine, fallbackMtimeMs = 0, st
   }
 
   if (type === 'GENERIC' || type === 'SYSTEM_MESSAGE') {
+    const stepStatus = typeof obj.status === 'string' ? obj.status : 'DONE';
     entry.lastStepType = type === 'GENERIC' ? 'GENERIC' : 'SYSTEM_MESSAGE';
-    entry.lastStepStatus = typeof obj.status === 'string' ? obj.status : 'DONE';
+    entry.lastStepStatus = stepStatus;
     entry.lastStepHasToolCalls = false;
     entry.lastStepIsCompletedReply = false;
+    if (type === 'GENERIC') {
+      const isParkedText = SWARM_WAIT_PARKED_RE.test(content.trim());
+      entry.lastStepIsParkedWait = Boolean(
+        (entry.lastPlannerCalledSwarmWait || isParkedText) && stepStatus !== 'RUNNING'
+      );
+    } else {
+      entry.lastStepIsParkedWait = false;
+      entry.lastPlannerCalledSwarmWait = false;
+    }
     entry.lastStepWaitKind = '';
     entry.lastStepWaitDelayMs = 0;
     entry.lastStepWaitToolName = '';
@@ -3777,6 +3807,8 @@ class AgyCockpitServer {
               item.lastStepStatus = item.lastStepStatus || '';
               item.lastStepHasToolCalls = Boolean(item.lastStepHasToolCalls);
               item.lastStepIsCompletedReply = Boolean(item.lastStepIsCompletedReply);
+              item.lastStepIsParkedWait = Boolean(item.lastStepIsParkedWait);
+              item.lastPlannerCalledSwarmWait = Boolean(item.lastPlannerCalledSwarmWait);
               item.lastStepWaitKind = item.lastStepWaitKind || '';
               item.lastStepWaitDelayMs = item.lastStepWaitDelayMs || 0;
               item.lastStepWaitToolName = item.lastStepWaitToolName || '';
@@ -6373,7 +6405,14 @@ class AgyCockpitServer {
       );
       const childLsWait = Boolean(childLsMeta && Array.isArray(childLsMeta.waitingSteps) && childLsMeta.waitingSteps.length > 0);
       const childWait = childLsWait || Boolean(getEntryWaitState(child, nowMs));
-      const childThinking = childLsRunning || isEntryThinking(child, nowMs);
+      const childParkedWait = Boolean(
+        !childLsRunning &&
+        !childWait &&
+        child.lastStepType === 'GENERIC' &&
+        child.lastStepIsParkedWait &&
+        child.lastStepStatus !== 'RUNNING'
+      );
+      const childThinking = !childParkedWait && (childLsRunning || isEntryThinking(child, nowMs));
       if (childThinking || childWait) {
         activeChildCount += 1;
       }
@@ -7890,11 +7929,21 @@ class AgyCockpitServer {
       const childLsWait = childLsMeta && Array.isArray(childLsMeta.waitingSteps) && childLsMeta.waitingSteps.length > 0
         ? childLsMeta.waitingSteps[0]
         : null;
+      const childLsRunning = Boolean(
+        childLsMeta && (childLsMeta.status === 'CASCADE_RUN_STATUS_RUNNING' || childLsMeta.status === 'CASCADE_RUN_STATUS_BUSY')
+      );
       const cw = childLsWait ? childLsWait.kind : getEntryWaitState(child, nowMs);
       const cwTool = childLsWait
         ? (childLsWait.toolName || childLsWait.kind)
         : (cw ? (child.lastStepWaitToolName || '') : '');
-      const ct = !cw && isEntryThinking(child, nowMs);
+      const childParkedWait = Boolean(
+        !childLsRunning &&
+        !cw &&
+        child.lastStepType === 'GENERIC' &&
+        child.lastStepIsParkedWait &&
+        child.lastStepStatus !== 'RUNNING'
+      );
+      const ct = !cw && !childParkedWait && isEntryThinking(child, nowMs);
       if (ct || cw) activeSubagentCount += 1;
       const fallback = (child.firstPrompt || child.lastPrompt || '').split('\n')[0].trim().slice(0, 80);
       const title =
@@ -10640,6 +10689,7 @@ module.exports = {
   resolveLanguageServerBinary,
   scanBinarySymbols,
   updateTranscriptEntry,
+  processTranscriptLine,
   classifyToolCallsWait,
   getEntryWaitState,
   isEntryThinking,

@@ -2369,6 +2369,7 @@
       hud.modalConvId = nextId;
       hud.modalBreakdown = null;
       hud.wasThinking = false;
+      hud.wasMainThinking = false;
       hud.turnBaseline = null;
       if (hud.turnEndTimer) {
         clearTimeout(hud.turnEndTimer);
@@ -3181,6 +3182,7 @@
         totalTokens: conv ? (Number(conv.totalTokens) || 0) : 0,
         subagentTokens: conv ? (Number(conv.subagentTokens) || 0) : 0,
         hadActiveChildren: Boolean(conv && (conv.hasActiveChildren || (conv.activeSubagentCount || 0) > 0)),
+        stagePendingShown: false,
         groupKey: (activeGrp && activeGrp.key) || '',
         groupLabel: (activeGrp && activeGrp.label) || 'Gemini',
         quota5hUsed: used5,
@@ -3323,37 +3325,43 @@
       const hasActiveChildren = Boolean(conv && (conv.hasActiveChildren || (conv.activeSubagentCount || 0) > 0));
       const mainThinking = detectDomBusy() || Boolean(conv && conv.isMainThinking);
       const curConvId = detectActiveConvId();
+      const hasMatchingBase = Boolean(hud.turnBaseline && (hud.turnBaseline.convId || '') === (curConvId || ''));
+      const shouldShowStagePending = Boolean(
+        hasActiveChildren &&
+        !mainThinking &&
+        hasMatchingBase &&
+        (hud.wasMainThinking || (!hud.turnBaseline.stagePendingShown && hud.bubbleStage === 0))
+      );
       if (!hud.wasThinking && thinking) {
         if (hud.turnEndTimer) {
           clearTimeout(hud.turnEndTimer);
           hud.turnEndTimer = null;
         }
-        if (!hud.turnBaseline || (hud.turnBaseline.convId || '') !== (curConvId || '')) {
+        if (!hasMatchingBase) {
           captureTurnBaseline();
         }
-      } else if (hud.wasMainThinking && !mainThinking && hasActiveChildren) {
+      } else if (shouldShowStagePending) {
         // Main reply paused while subagents are still running: report intermediate stage without closing baseline
-        if (hud.turnBaseline) {
-          hud.turnBaseline.hadActiveChildren = true;
-          if (hud.prefs.turnCostBubble !== false && !hud.activeReview) {
-            const { activeGrp, fiveH, weekly } = getQuotaMetrics();
-            const deltaMainTokens = Math.max(0, (conv ? (Number(conv.totalTokens) || 0) : hud.turnBaseline.totalTokens) - (hud.turnBaseline.totalTokens || 0));
-            const deltaSubagentTokens = Math.max(0, (conv ? (Number(conv.subagentTokens) || 0) : (hud.turnBaseline.subagentTokens || 0)) - (hud.turnBaseline.subagentTokens || 0));
-            const activeCount = Number(conv && conv.activeSubagentCount) || 1;
-            showTurnCompletionBubble({
-              isStagePending: true,
-              activeSubagentCount: activeCount,
-              groupShort: activeGrp ? String(activeGrp.label || 'Gemini').replace(/\s*models?\s*/gi, '').trim() : 'Gemini',
-              delta5h: null,
-              deltaWeek: null,
-              rem5h: fiveH && typeof fiveH.remainingPct === 'number' ? fiveH.remainingPct : null,
-              remWeek: weekly && typeof weekly.remainingPct === 'number' ? weekly.remainingPct : null,
-              deltaTokens: deltaMainTokens + deltaSubagentTokens,
-              deltaMainTokens,
-              deltaSubagentTokens,
-              ctxPct: conv && conv.contextPct !== null && conv.contextPct !== undefined ? conv.contextPct : null
-            });
-          }
+        hud.turnBaseline.hadActiveChildren = true;
+        if (hud.prefs.turnCostBubble !== false && !hud.activeReview) {
+          hud.turnBaseline.stagePendingShown = true;
+          const { activeGrp, fiveH, weekly } = getQuotaMetrics();
+          const deltaMainTokens = Math.max(0, (conv ? (Number(conv.totalTokens) || 0) : hud.turnBaseline.totalTokens) - (hud.turnBaseline.totalTokens || 0));
+          const deltaSubagentTokens = Math.max(0, (conv ? (Number(conv.subagentTokens) || 0) : (hud.turnBaseline.subagentTokens || 0)) - (hud.turnBaseline.subagentTokens || 0));
+          const activeCount = Number(conv && conv.activeSubagentCount) || 1;
+          showTurnCompletionBubble({
+            isStagePending: true,
+            activeSubagentCount: activeCount,
+            groupShort: activeGrp ? String(activeGrp.label || 'Gemini').replace(/\s*models?\s*/gi, '').trim() : 'Gemini',
+            delta5h: null,
+            deltaWeek: null,
+            rem5h: fiveH && typeof fiveH.remainingPct === 'number' ? fiveH.remainingPct : null,
+            remWeek: weekly && typeof weekly.remainingPct === 'number' ? weekly.remainingPct : null,
+            deltaTokens: deltaMainTokens + deltaSubagentTokens,
+            deltaMainTokens,
+            deltaSubagentTokens,
+            ctxPct: conv && conv.contextPct !== null && conv.contextPct !== undefined ? conv.contextPct : null
+          });
         }
       } else if (hud.wasThinking && !thinking) {
         if (hud.activeReview && (!hud.activeReview.convId || hud.activeReview.convId === curConvId)) {

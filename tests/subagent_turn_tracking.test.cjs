@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { AgyCockpitServer } = require('../sidecars/neko-cockpit/server.cjs');
+const { AgyCockpitServer, isEntryThinking, processTranscriptLine } = require('../sidecars/neko-cockpit/server.cjs');
 
 function makeTempDir(t, prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `neko-subagent-${prefix}-`));
@@ -245,4 +245,150 @@ test('dedupeLegacyTurnLogs removes overlapping HUD logs while preserving distant
   const dedupedNew = server.dedupeLegacyTurnLogs(rawLogs, spans);
   assert.equal(dedupedNew.length, 1);
   assert.equal(dedupedNew[0].segmentId, 'c1:p3:1');
+});
+
+test('swarm_wait parked GENERIC step is not treated as thinking and does not hold parent baseline open', async (t) => {
+  const { server, pluginDir } = makeServerWithPaths(t, 'swarm-wait');
+  const mainId = '66666666-6666-4666-8666-666666666666';
+  const workerId = '77777777-7777-4777-8777-777777777777';
+  const now = Date.now();
+  const isoNow = new Date(now).toISOString();
+
+  const makeEntry = (id, isSubagent) => ({
+    id,
+    isSubagent,
+    parentConvId: isSubagent ? mainId : '',
+    spawnedSubagentIds: isSubagent ? [] : [workerId],
+    promptCount: isSubagent ? 0 : 1,
+    promptsSinceLastCompact: 0,
+    compactCount: 0,
+    totalInputTokens: 0,
+    totalCacheReadTokens: 0,
+    totalOutputTokens: 0,
+    totalTokens: 0,
+    compactTriggerTokens: [],
+    prompts: [],
+    assistantReplies: [],
+    mentionedCommits: [],
+    dailyUsage: {},
+    lastStepType: '',
+    lastStepStatus: '',
+    lastStepHasToolCalls: false,
+    lastStepIsCompletedReply: false,
+    lastStepIsParkedWait: false,
+    lastPlannerCalledSwarmWait: false,
+    lastStepWaitKind: '',
+    lastStepWaitDelayMs: 0,
+    lastStepWaitToolName: '',
+    lastStepMs: now,
+    lastActiveMs: now,
+    mtimeMs: now
+  });
+
+  const mainEntry = makeEntry(mainId, false);
+  const workerEntry = makeEntry(workerId, true);
+  server.convCache.set(mainId, mainEntry);
+  server.convCache.set(workerId, workerEntry);
+
+  // Worker calls swarm_wait -> GENERIC DONE "Created At: ...\nCompleted At: ...\nWaiting for a message that..."
+  processTranscriptLine(workerEntry, JSON.stringify({
+    step_index: 10,
+    type: 'PLANNER_RESPONSE',
+    status: 'DONE',
+    created_at: isoNow,
+    tool_calls: [{ name: 'swarm_wait', args: { mentions_only: 'true', since: '12' } }]
+  }), false);
+  assert.equal(workerEntry.lastPlannerCalledSwarmWait, true);
+  assert.equal(workerEntry.lastStepIsParkedWait, false);
+
+  processTranscriptLine(workerEntry, JSON.stringify({
+    step_index: 11,
+    type: 'GENERIC',
+    status: 'DONE',
+    created_at: isoNow,
+    content: 'Created At: 2026-12-27T14:00:00+08:00\nCompleted At: 2026-12-27T14:00:00+08:00\nWaiting for a message that calls on you by name, or on @all posted after #12.'
+  }), false);
+  assert.equal(workerEntry.lastStepType, 'GENERIC');
+  assert.equal(workerEntry.lastStepIsParkedWait, true);
+  assert.equal(isEntryThinking(workerEntry, now + 5000), false, 'Parked swarm_wait GENERIC must not be thinking');
+
+  // Coordinator starts turn, then finishes reply while worker stays parked on swarm_wait
+  mainEntry.lastStepType = 'PLANNER_RESPONSE';
+  mainEntry.lastStepStatus = 'RUNNING';
+  mainEntry.lastStepHasToolCalls = true;
+  mainEntry.totalTokens = 10000;
+  setQuota(server, 80.0, 40.0);
+  await server.syncTurnQuotaTracking();
+  assert.ok(server.turnBaselines[mainId], 'Main baseline opens while main is running');
+  assert.equal(server.getSubagentTrackingSummary(mainEntry, now + 5000).activeChildCount, 0);
+  assert.equal(server.resolveSubagentsState(mainEntry, now + 5000).activeSubagentCount, 0);
+
+  mainEntry.totalTokens = 55000;
+  mainEntry.lastStepStatus = 'DONE';
+  mainEntry.lastStepHasToolCalls = false;
+  mainEntry.lastStepIsCompletedReply = true;
+  setQuota(server, 78.5, 39.5);
+  await server.syncTurnQuotaTracking();
+  assert.equal(server.turnBaselines[mainId], undefined, 'Main baseline must close even though worker ended on swarm_wait GENERIC');
+  assert.equal(server.resolveSubagentsState(mainEntry, now + 5000).isThinking, false);
+
+  const logs = JSON.parse(fs.readFileSync(path.join(pluginDir, 'prompt_quota_log.json'), 'utf8'));
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].deltaTokens, 45000);
+
+  // Worker wakes up via SYSTEM_MESSAGE -> clears parked wait and resumes active tracking
+  processTranscriptLine(workerEntry, JSON.stringify({
+    step_index: 12,
+    type: 'SYSTEM_MESSAGE',
+    status: 'DONE',
+    created_at: new Date(now + 10000).toISOString(),
+    content: 'The following is a <SYSTEM_MESSAGE> waking the worker.'
+  }), false);
+  assert.equal(workerEntry.lastStepIsParkedWait, false);
+  assert.equal(workerEntry.lastPlannerCalledSwarmWait, false);
+  assert.equal(isEntryThinking(workerEntry, now + 15000), true, 'SYSTEM_MESSAGE wakeup must resume thinking');
+  assert.equal(server.getSubagentTrackingSummary(mainEntry, now + 15000).activeChildCount, 1);
+  assert.equal(server.resolveSubagentsState(mainEntry, now + 15000).activeSubagentCount, 1);
+
+  // Also verify waking via PLANNER_RESPONSE RUNNING clears parked wait
+  processTranscriptLine(workerEntry, JSON.stringify({
+    step_index: 13,
+    type: 'GENERIC',
+    status: 'DONE',
+    created_at: new Date(now + 16000).toISOString(),
+    content: 'Waiting for a message that calls on you by name.'
+  }), false);
+  assert.equal(workerEntry.lastStepIsParkedWait, true);
+  assert.equal(isEntryThinking(workerEntry, now + 17000), false);
+
+  processTranscriptLine(workerEntry, JSON.stringify({
+    step_index: 14,
+    type: 'PLANNER_RESPONSE',
+    status: 'RUNNING',
+    created_at: new Date(now + 18000).toISOString()
+  }), false);
+  assert.equal(workerEntry.lastStepIsParkedWait, false);
+  assert.equal(isEntryThinking(workerEntry, now + 19000), true, 'PLANNER_RESPONSE RUNNING must clear parked wait');
+
+  // Regular (non-swarm_wait) GENERIC step within 180s still counts as thinking (no regression)
+  processTranscriptLine(workerEntry, JSON.stringify({
+    step_index: 15,
+    type: 'GENERIC',
+    status: 'DONE',
+    created_at: new Date(now + 20000).toISOString(),
+    content: 'Created At: 2026-12-27T14:00:20+08:00\nCompleted At: 2026-12-27T14:00:21+08:00\nCommand exited with code 0.'
+  }), false);
+  assert.equal(workerEntry.lastStepIsParkedWait, false);
+  assert.equal(isEntryThinking(workerEntry, now + 25000), true, 'Regular GENERIC step within 180s must remain thinking');
+
+  // Also test real "Waiting for any message posted after #..." variant on fast-path bypass
+  processTranscriptLine(workerEntry, JSON.stringify({
+    step_index: 16,
+    type: 'GENERIC',
+    status: 'DONE',
+    created_at: new Date(now + 30000).toISOString(),
+    content: 'Created At: 2026-12-27T14:00:30+08:00\nCompleted At: 2026-12-27T14:00:30+08:00\nWaiting for any message posted after #52.'
+  }), false);
+  assert.equal(workerEntry.lastStepIsParkedWait, true);
+  assert.equal(isEntryThinking(workerEntry, now + 35000), false);
 });
