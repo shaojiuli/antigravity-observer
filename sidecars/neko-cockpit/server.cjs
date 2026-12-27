@@ -1699,6 +1699,9 @@ function processTranscriptLine(entry, line, isFirstLine, fallbackMtimeMs = 0, st
         dBucket.outTok = Math.max(0, (dBucket.outTok || 0) + deltaOut);
         const deltaTot = deltaIn + deltaCache + deltaOut;
         const rawModel = typeof obj.model === 'string' && obj.model.trim() ? obj.model.trim() : '';
+        if (rawModel && entry.prompts.length > 0) {
+          entry.prompts[entry.prompts.length - 1].model = rawModel;
+        }
         if (rawModel && deltaTot !== 0) {
           dBucket.models[rawModel] = Math.max(0, (dBucket.models[rawModel] || 0) + deltaTot);
         }
@@ -5648,6 +5651,7 @@ class AgyCockpitServer {
           const resolvedModel =
             entry.modelLabel ||
             this.lookupModelLabel(entry.modelEnum) ||
+            (entry.prompts && entry.prompts.length > 0 ? entry.prompts[entry.prompts.length - 1].model : '') ||
             '';
           const segId = base.segmentId || `${base.convId}:p${base.promptIndex}:${base.startedAt || finishedAt}`;
           if (delta5h !== null || deltaWeek !== null || deltaTokens > 0) {
