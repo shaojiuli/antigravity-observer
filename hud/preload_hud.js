@@ -3164,6 +3164,17 @@
       }, autoSec * 1000);
     }
 
+    function readBucketResetMs(b) {
+      if (!b) return 0;
+      const ms = Number(b.resetMs || b.resetAtMs || 0);
+      if (Number.isFinite(ms) && ms > 0) return ms;
+      if (typeof b.resetTime === 'string' && b.resetTime) {
+        const parsed = Date.parse(b.resetTime);
+        if (Number.isFinite(parsed) && parsed > 0) return parsed;
+      }
+      return 0;
+    }
+
     function captureTurnBaseline() {
       const { conv, activeGrp, fiveH, weekly } = getQuotaMetrics();
       const used5 = fiveH
@@ -3186,7 +3197,9 @@
         groupKey: (activeGrp && activeGrp.key) || '',
         groupLabel: (activeGrp && activeGrp.label) || 'Gemini',
         quota5hUsed: used5,
-        quotaWeekUsed: usedWeek
+        quotaWeekUsed: usedWeek,
+        reset5hMs: readBucketResetMs(fiveH),
+        resetWeekMs: readBucketResetMs(weekly)
       };
     }
 
@@ -3265,11 +3278,29 @@
               : (typeof mWeekly.remainingPct === 'number' ? Math.round((100 - mWeekly.remainingPct) * 100) / 100 : null))
           : null;
 
+        const after5ResetMs = readBucketResetMs(mFiveH);
+        const afterWeekResetMs = readBucketResetMs(mWeekly);
+        const reset5h = Boolean(
+          base.quota5hUsed !== null &&
+          after5Used !== null &&
+          (((base.reset5hMs || 0) > 0 && after5ResetMs > (base.reset5hMs || 0) + 60000) ||
+            after5Used + 0.1 < base.quota5hUsed)
+        );
+        const resetWeek = Boolean(
+          base.quotaWeekUsed !== null &&
+          afterWeekUsed !== null &&
+          (((base.resetWeekMs || 0) > 0 && afterWeekResetMs > (base.resetWeekMs || 0) + 60000) ||
+            afterWeekUsed + 0.1 < base.quotaWeekUsed)
+        );
         let delta5h = (base.quota5hUsed !== null && after5Used !== null)
-          ? Math.max(0, Math.round((after5Used - base.quota5hUsed) * 100) / 100)
+          ? (reset5h
+              ? Math.max(0, Math.round(after5Used * 100) / 100)
+              : Math.max(0, Math.round((after5Used - base.quota5hUsed) * 100) / 100))
           : null;
         let deltaWeek = (base.quotaWeekUsed !== null && afterWeekUsed !== null)
-          ? Math.max(0, Math.round((afterWeekUsed - base.quotaWeekUsed) * 100) / 100)
+          ? (resetWeek
+              ? Math.max(0, Math.round(afterWeekUsed * 100) / 100)
+              : Math.max(0, Math.round((afterWeekUsed - base.quotaWeekUsed) * 100) / 100))
           : null;
         const afterMainTok = conv ? (Number(conv.totalTokens) || 0) : base.totalTokens;
         const afterSubTok = conv ? (Number(conv.subagentTokens) || 0) : (base.subagentTokens || 0);
@@ -3336,6 +3367,12 @@
         if (hud.turnEndTimer) {
           clearTimeout(hud.turnEndTimer);
           hud.turnEndTimer = null;
+        }
+        if (hud.bubbleStage === 3) {
+          clearTurnBubbleTimer();
+          hud.bubbleStage = 0;
+          hud.turnSummary = null;
+          renderThoughtBubbleContent(false);
         }
         if (!hasMatchingBase) {
           captureTurnBaseline();

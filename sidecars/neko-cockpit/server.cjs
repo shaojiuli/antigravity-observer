@@ -6334,7 +6334,76 @@ class AgyCockpitServer {
       if (typeof b.remainingPct === 'number') return Math.round((100 - b.remainingPct) * 100) / 100;
       return null;
     };
-    return { used5h: readUsed(b5), usedWeek: readUsed(bw) };
+    const readResetMs = (b) => {
+      if (!b) return 0;
+      const ms = Number(b.resetMs || b.resetAtMs || 0);
+      if (Number.isFinite(ms) && ms > 0) return ms;
+      if (typeof b.resetTime === 'string' && b.resetTime) {
+        const parsed = Date.parse(b.resetTime);
+        if (Number.isFinite(parsed) && parsed > 0) return parsed;
+      }
+      return 0;
+    };
+    return {
+      used5h: readUsed(b5),
+      usedWeek: readUsed(bw),
+      reset5hMs: readResetMs(b5),
+      resetWeekMs: readResetMs(bw)
+    };
+  }
+
+  computeWindowDelta(baseUsed, afterUsed, baseResetMs, afterResetMs, windowKind, startedAt, finishedAt, poolKey = 'gemini') {
+    if (baseUsed === null || baseUsed === undefined || afterUsed === null || afterUsed === undefined) {
+      return { delta: null, resetOccurred: false };
+    }
+    const bUsed = Number(baseUsed);
+    const aUsed = Number(afterUsed);
+    const bRst = Number(baseResetMs) || 0;
+    const aRst = Number(afterResetMs) || 0;
+    const resetOccurred = Boolean(
+      (bRst > 0 && aRst > bRst + 60000) ||
+      (aUsed + 0.1 < bUsed)
+    );
+    if (!resetOccurred) {
+      return { delta: Math.max(0, Math.round((aUsed - bUsed) * 100) / 100), resetOccurred: false };
+    }
+    let preResetMaxUsed = null;
+    try {
+      const { historyPath } = this.getQuotaStoragePaths();
+      if (historyPath && fs.existsSync(historyPath)) {
+        const raw = JSON.parse(fs.readFileSync(historyPath, 'utf8'));
+        const pools = raw && raw.pools && typeof raw.pools === 'object' ? raw.pools : {};
+        const pool = pools[poolKey] || Object.values(pools).find((p) => p && /gemini/i.test(String(p.label || ''))) || null;
+        const pts = pool && Array.isArray(pool.points) ? pool.points : [];
+        const minTs = (Number(startedAt) || 0) - 5000;
+        const maxTs = (Number(finishedAt) || Date.now()) + 5000;
+        const remIdx = windowKind === 'weekly' ? 2 : 1;
+        const rstIdx = windowKind === 'weekly' ? 4 : 3;
+        for (const pt of pts) {
+          if (!Array.isArray(pt)) continue;
+          const ts = Number(pt[0]) || 0;
+          if (minTs > 0 && ts < minTs) continue;
+          if (ts > maxTs) continue;
+          const ptRem = pt[remIdx];
+          if (typeof ptRem !== 'number' || !Number.isFinite(ptRem)) continue;
+          const ptRst = Number(pt[rstIdx]) || 0;
+          const matchesOldWindow =
+            (bRst > 0 && ptRst > 0 && Math.abs(ptRst - bRst) <= 60000) ||
+            (aRst > 0 && ptRst > 0 && ptRst < aRst - 60000);
+          if (!matchesOldWindow) continue;
+          const ptUsed = Math.round((100 - ptRem) * 100) / 100;
+          if (preResetMaxUsed === null || ptUsed > preResetMaxUsed) {
+            preResetMaxUsed = ptUsed;
+          }
+        }
+      }
+    } catch {}
+    const preBurn = preResetMaxUsed !== null ? Math.max(0, preResetMaxUsed - bUsed) : 0;
+    const postBurn = Math.max(0, aUsed);
+    return {
+      delta: Math.round((preBurn + postBurn) * 100) / 100,
+      resetOccurred: true
+    };
   }
 
   appendTurnQuotaLog(record) {
@@ -6471,7 +6540,7 @@ class AgyCockpitServer {
             if (!this.cachedQuota || Date.now() - (this.cachedQuota.fetchedAtMs || 0) > 8000) {
               await this.refreshQuotaSummary({ maxAgeMs: 4000 });
             }
-            const { used5h, usedWeek } = this.extractQuotaUsedPair(this.cachedQuota);
+            const { used5h, usedWeek, reset5hMs, resetWeekMs } = this.extractQuotaUsedPair(this.cachedQuota);
             const startedAt = Date.now();
             this.turnBaselines[cid] = {
               convId: cid,
@@ -6482,6 +6551,8 @@ class AgyCockpitServer {
               subagentTokens: subSum.subagentTokensTotal,
               used5h,
               usedWeek,
+              reset5hMs,
+              resetWeekMs,
               hadActiveChildren: subSum.hasActiveChildren,
               maxConcurrentConvs: Math.max(1, concurrentActiveConvs),
               startedAt
@@ -6494,7 +6565,7 @@ class AgyCockpitServer {
           if (!this.cachedQuota || Date.now() - (this.cachedQuota.fetchedAtMs || 0) > 8000) {
             await this.refreshQuotaSummary({ maxAgeMs: 4000 });
           }
-          const { used5h, usedWeek } = this.extractQuotaUsedPair(this.cachedQuota);
+          const { used5h, usedWeek, reset5hMs, resetWeekMs } = this.extractQuotaUsedPair(this.cachedQuota);
           const startedAt = Date.now();
           this.turnBaselines[cid] = {
             convId: cid,
@@ -6505,6 +6576,8 @@ class AgyCockpitServer {
             subagentTokens: subSum.subagentTokensTotal,
             used5h,
             usedWeek,
+            reset5hMs,
+            resetWeekMs,
             hadActiveChildren: subSum.hasActiveChildren,
             maxConcurrentConvs: Math.max(1, concurrentActiveConvs),
             startedAt
@@ -6521,14 +6594,29 @@ class AgyCockpitServer {
       }
       if (finishedList.length > 0) {
         const freshQuota = await this.refreshQuotaSummary({ maxAgeMs: 1000 });
-        const { used5h: after5h, usedWeek: afterWeek } = this.extractQuotaUsedPair(freshQuota);
+        const { used5h: after5h, usedWeek: afterWeek, reset5hMs: afterReset5hMs, resetWeekMs: afterResetWeekMs } = this.extractQuotaUsedPair(freshQuota);
         for (const { entry, base, subSum } of finishedList) {
-          const delta5h = (base.used5h !== null && after5h !== null)
-            ? Math.max(0, Math.round((after5h - base.used5h) * 100) / 100)
-            : null;
-          const deltaWeek = (base.usedWeek !== null && afterWeek !== null)
-            ? Math.max(0, Math.round((afterWeek - base.usedWeek) * 100) / 100)
-            : null;
+          const finishedAt = Date.now();
+          const d5 = this.computeWindowDelta(
+            base.used5h,
+            after5h,
+            base.reset5hMs,
+            afterReset5hMs,
+            '5h',
+            base.startedAt,
+            finishedAt
+          );
+          const dw = this.computeWindowDelta(
+            base.usedWeek,
+            afterWeek,
+            base.resetWeekMs,
+            afterResetWeekMs,
+            'weekly',
+            base.startedAt,
+            finishedAt
+          );
+          const delta5h = d5.delta;
+          const deltaWeek = dw.delta;
           const deltaMainTokens = Math.max(0, (Number(entry.totalTokens) || 0) - (Number(base.totalTokens) || 0));
           const deltaSubagentTokens = Math.max(0, (subSum.subagentTokensTotal || 0) - (Number(base.subagentTokens) || 0));
           const deltaTokens = deltaMainTokens + deltaSubagentTokens;
@@ -6537,7 +6625,6 @@ class AgyCockpitServer {
             this.lookupModelLabel(entry.modelEnum) ||
             (entry.prompts && entry.prompts.length > 0 ? entry.prompts[entry.prompts.length - 1].model : '') ||
             '';
-          const finishedAt = Date.now();
           const segId = base.segmentId || `${base.convId}:p${base.promptIndex}:${base.startedAt || finishedAt}`;
           if (delta5h !== null || deltaWeek !== null || deltaTokens > 0) {
             const record = {
@@ -6556,9 +6643,11 @@ class AgyCockpitServer {
               at: finishedAt,
               source: 'sidecar'
             };
+            if (d5.resetOccurred) record.reset5hOccurred = true;
+            if (dw.resetOccurred) record.resetWeekOccurred = true;
             this.appendTurnQuotaLog(record);
             this.lastClosedPromptByConv.set(base.convId, Number(base.promptIndex) || 0);
-            this.lastCompletedTurnByConv.set(base.convId, {
+            const completedSummary = {
               segmentId: segId,
               promptIndex: base.promptIndex,
               phase: record.phase,
@@ -6571,7 +6660,10 @@ class AgyCockpitServer {
               concurrentActiveConvs: record.concurrentActiveConvs,
               model: record.model,
               at: finishedAt
-            });
+            };
+            if (d5.resetOccurred) completedSummary.reset5hOccurred = true;
+            if (dw.resetOccurred) completedSummary.resetWeekOccurred = true;
+            this.lastCompletedTurnByConv.set(base.convId, completedSummary);
           }
         }
       }
@@ -8792,13 +8884,15 @@ class AgyCockpitServer {
     } catch {}
     for (const id of spawnByChildId.keys()) childIds.add(id);
 
-    const resolveChildTokens = (childId) => {
-      const cached = this.convCache.get(childId);
-      if (cached && Number(cached.totalTokens) > 0) return Number(cached.totalTokens) || 0;
+    const resolveChildStepEntries = (childId) => {
       const cPath = path.join(this.brainDir, childId, '.system_generated', 'logs', 'transcript.jsonl');
-      if (!fs.existsSync(cPath)) return 0;
-      let total = 0;
+      if (!fs.existsSync(cPath)) {
+        const cached = this.convCache.get(childId);
+        const fallbackTok = cached && Number(cached.totalTokens) > 0 ? Number(cached.totalTokens) || 0 : 0;
+        return fallbackTok > 0 ? [{ createdMs: 0, tokens: fallbackTok }] : [];
+      }
       const cSteps = new Map();
+      const unindexed = [];
       try {
         for (const rawLine of fs.readFileSync(cPath, 'utf8').split('\n')) {
           const line = rawLine.trim();
@@ -8807,19 +8901,31 @@ class AgyCockpitServer {
           try { obj = JSON.parse(line); } catch { continue; }
           if (obj.type !== 'PLANNER_RESPONSE' && obj.type !== 'CHECKPOINT') continue;
           const sIdx = typeof obj.step_index === 'number' ? obj.step_index : -1;
-          const sum =
-            (Number(obj.input_tokens) > 0 ? Number(obj.input_tokens) : 0) +
-            (Number(obj.cache_read_tokens) > 0 ? Number(obj.cache_read_tokens) : 0) +
-            (Number(obj.output_tokens) > 0 ? Number(obj.output_tokens) : 0);
+          const inTok = Number(obj.input_tokens) > 0 ? Number(obj.input_tokens) : 0;
+          const cacheTok = Number(obj.cache_read_tokens) > 0 ? Number(obj.cache_read_tokens) : 0;
+          const outTok = Number(obj.output_tokens) > 0 ? Number(obj.output_tokens) : 0;
+          const createdMs = typeof obj.created_at === 'string' ? (Date.parse(obj.created_at) || 0) : 0;
           if (sIdx >= 0) {
-            if (sum >= (cSteps.get(sIdx) || 0)) cSteps.set(sIdx, sum);
+            const prev = cSteps.get(sIdx) || { inTok: 0, cacheTok: 0, outTok: 0, createdMs: 0 };
+            cSteps.set(sIdx, {
+              inTok: inTok > 0 ? inTok : prev.inTok,
+              cacheTok: cacheTok > 0 ? cacheTok : prev.cacheTok,
+              outTok: outTok > 0 ? outTok : prev.outTok,
+              createdMs: prev.createdMs > 0 ? prev.createdMs : createdMs
+            });
           } else {
-            total += sum;
+            const sum = inTok + cacheTok + outTok;
+            if (sum > 0) unindexed.push({ createdMs, tokens: sum });
           }
         }
-        for (const v of cSteps.values()) total += v;
       } catch {}
-      return total;
+      const out = [];
+      for (const st of cSteps.values()) {
+        const tokens = st.inTok + st.cacheTok + st.outTok;
+        if (tokens > 0) out.push({ createdMs: st.createdMs, tokens });
+      }
+      for (const item of unindexed) out.push(item);
+      return out;
     };
 
     const resolveChildStartMs = (childId) => {
@@ -8838,40 +8944,75 @@ class AgyCockpitServer {
       return cached ? (Number(cached.firstActiveMs || cached.lastActiveMs) || 0) : 0;
     };
 
+    const firstValidStartMs = promptSpans.find((sp) => sp.startMs > 0)?.startMs || 0;
+    const findSpanByMs = (tsMs) => {
+      if (!(tsMs > 0)) return null;
+      if (firstValidStartMs > 0 && tsMs < firstValidStartMs) {
+        return promptSpans[0];
+      }
+      for (let i = 0; i < promptSpans.length; i++) {
+        const sp = promptSpans[i];
+        if (!(sp.startMs > 0)) continue;
+        let nextMs = Infinity;
+        for (let j = i + 1; j < promptSpans.length; j++) {
+          if (promptSpans[j].startMs > sp.startMs) {
+            nextMs = promptSpans[j].startMs;
+            break;
+          }
+        }
+        if (tsMs >= sp.startMs && tsMs < nextMs) {
+          return sp;
+        }
+      }
+      return null;
+    };
+
     for (const childId of childIds) {
       const spawnMeta = spawnByChildId.get(childId) || {};
       const spawnStep = typeof spawnMeta.spawnStepIndex === 'number' ? spawnMeta.spawnStepIndex : -1;
       const spawnMs = Number(spawnMeta.spawnMs) || resolveChildStartMs(childId);
-      let targetSpan = null;
+      let fallbackSpan = null;
       if (spawnStep >= 0) {
         for (let i = 0; i < promptSpans.length; i++) {
           const sp = promptSpans[i];
           const nextStart = i + 1 < promptSpans.length ? promptSpans[i + 1].startStepIndex : Infinity;
           if (sp.startStepIndex >= 0 && spawnStep >= sp.startStepIndex && spawnStep < nextStart) {
-            targetSpan = sp;
+            fallbackSpan = sp;
             break;
           }
         }
       }
-      if (!targetSpan && spawnMs > 0) {
+      if (!fallbackSpan && spawnMs > 0) {
         for (let i = 0; i < promptSpans.length; i++) {
           const sp = promptSpans[i];
           const nextMs = i + 1 < promptSpans.length && promptSpans[i + 1].startMs > sp.startMs
             ? promptSpans[i + 1].startMs
             : Infinity;
           if (sp.startMs > 0 && spawnMs >= sp.startMs - 5000 && spawnMs < nextMs) {
-            targetSpan = sp;
+            fallbackSpan = sp;
             break;
           }
         }
       }
-      if (!targetSpan) {
-        targetSpan = promptSpans[promptSpans.length - 1];
+      if (!fallbackSpan) {
+        fallbackSpan = promptSpans[promptSpans.length - 1];
       }
-      const cTok = resolveChildTokens(childId);
-      if (targetSpan) {
-        targetSpan.subagentTokens += cTok;
-        targetSpan.subagentCount += 1;
+
+      const stepEntries = resolveChildStepEntries(childId);
+      if (stepEntries.length === 0) {
+        if (fallbackSpan) fallbackSpan.subagentCount += 1;
+        continue;
+      }
+      const touchedSpans = new Set();
+      for (const st of stepEntries) {
+        const targetSpan = findSpanByMs(st.createdMs) || fallbackSpan;
+        if (targetSpan) {
+          targetSpan.subagentTokens += st.tokens;
+          touchedSpans.add(targetSpan);
+        }
+      }
+      for (const sp of touchedSpans) {
+        sp.subagentCount += 1;
       }
     }
 

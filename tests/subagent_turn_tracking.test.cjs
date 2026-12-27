@@ -392,3 +392,142 @@ test('swarm_wait parked GENERIC step is not treated as thinking and does not hol
   assert.equal(workerEntry.lastStepIsParkedWait, true);
   assert.equal(isEntryThinking(workerEntry, now + 35000), false);
 });
+
+test('computeWindowDelta and syncTurnQuotaTracking handle mid-turn 5h quota resets accurately', async (t) => {
+  const { server, pluginDir } = makeServerWithPaths(t, 'reset-delta');
+  const historyPath = path.join(pluginDir, 'quota_history.json');
+  const t0 = Date.parse('2026-12-27T06:04:06Z');
+  const tPeak = Date.parse('2026-12-27T06:05:30Z');
+  const tPost = Date.parse('2026-12-27T06:05:51Z');
+  const tEnd = Date.parse('2026-12-27T06:09:11Z');
+  const oldReset5h = Date.parse('2026-12-27T06:05:26Z');
+  const newReset5h = Date.parse('2026-12-27T11:05:26Z');
+  const resetWeek = Date.parse('2027-01-03T06:00:00Z');
+
+  // Non-reset normal path (no history file needed)
+  const norm = server.computeWindowDelta(27.6, 28.9, oldReset5h, oldReset5h, '5h', t0, tPeak);
+  assert.deepEqual(norm, { delta: 1.3, resetOccurred: false });
+
+  // Reset path with no history file -> fallback to afterUsed
+  const fallback = server.computeWindowDelta(27.6, 2.8, oldReset5h, newReset5h, '5h', t0, tEnd);
+  assert.deepEqual(fallback, { delta: 2.8, resetOccurred: true });
+
+  // Reset path with pre-reset peak in quota_history.json -> (28.9 - 27.6) + 2.8 = 4.1
+  fs.writeFileSync(historyPath, JSON.stringify({
+    version: 1,
+    pools: {
+      gemini: {
+        label: 'Gemini Models',
+        points: [
+          [t0 + 42000, 72.2, 92.9, oldReset5h, resetWeek],
+          [tPeak, 71.1, 92.9, oldReset5h, resetWeek],
+          [tPost, 99.0, 92.9, newReset5h, resetWeek],
+          [tEnd, 97.2, 92.7, newReset5h, resetWeek]
+        ]
+      }
+    }
+  }), 'utf8');
+  const withHist = server.computeWindowDelta(27.6, 2.8, oldReset5h, newReset5h, '5h', t0, tEnd);
+  assert.deepEqual(withHist, { delta: 4.1, resetOccurred: true });
+
+  // Verify end-to-end syncTurnQuotaTracking records reset5hOccurred only on reset window
+  const convId = '88888888-8888-4888-8888-888888888888';
+  const entry = {
+    id: convId, isSubagent: false, promptCount: 5, totalTokens: 100000,
+    spawnedSubagentIds: [], modelLabel: 'Gemini Carbon (High)',
+    lastStepType: 'PLANNER_RESPONSE', lastStepStatus: 'RUNNING', lastStepHasToolCalls: true,
+    lastStepMs: Date.now(), lastActiveMs: Date.now()
+  };
+  server.convCache.set(convId, entry);
+  const nowStart = Date.now();
+  server.cachedQuota = {
+    source: 'quota_summary',
+    fetchedAtMs: nowStart,
+    groups: [{
+      key: 'gemini',
+      label: 'Gemini Models',
+      buckets: [
+        { windowKind: '5h', remainingPct: 72.4, usedPct: 27.6, resetMs: oldReset5h },
+        { windowKind: 'weekly', remainingPct: 92.9, usedPct: 7.1, resetMs: resetWeek }
+      ]
+    }]
+  };
+  await server.syncTurnQuotaTracking();
+  assert.equal(server.turnBaselines[convId].reset5hMs, oldReset5h);
+  assert.equal(server.turnBaselines[convId].resetWeekMs, resetWeek);
+  // Adjust startedAt to match historical window sample timestamps for deterministic check
+  server.turnBaselines[convId].startedAt = t0;
+  // Append a peak point inside [t0, Date.now()] so syncTurnQuotaTracking picks it up
+  entry.totalTokens = 300000;
+  entry.lastStepStatus = 'DONE';
+  entry.lastStepHasToolCalls = false;
+  entry.lastStepIsCompletedReply = true;
+  server.cachedQuota = {
+    source: 'quota_summary',
+    fetchedAtMs: Date.now(),
+    groups: [{
+      key: 'gemini',
+      label: 'Gemini Models',
+      buckets: [
+        { windowKind: '5h', remainingPct: 97.2, usedPct: 2.8, resetMs: newReset5h },
+        { windowKind: 'weekly', remainingPct: 92.7, usedPct: 7.3, resetMs: resetWeek }
+      ]
+    }]
+  };
+  await server.syncTurnQuotaTracking();
+
+  const logs = JSON.parse(fs.readFileSync(path.join(pluginDir, 'prompt_quota_log.json'), 'utf8'));
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].delta5h, 4.1);
+  assert.equal(logs[0].deltaWeek, 0.2);
+  assert.equal(logs[0].reset5hOccurred, true);
+  assert.equal(logs[0].resetWeekOccurred, undefined);
+});
+
+test('computePromptTokenBreakdown buckets persistent swarm worker steps by created_at across prompts', (t) => {
+  const { server, brainDir } = makeServerWithPaths(t, 'bucket-ts');
+  const mainId = '99999999-9999-4999-8999-999999999999';
+  const workerId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+
+  writeJsonl(path.join(brainDir, mainId, '.system_generated', 'logs', 'transcript.jsonl'), [
+    { step_index: 0, type: 'USER_INPUT', created_at: '2026-12-27T05:40:00Z', content: '<USER_REQUEST>P1</USER_REQUEST>' },
+    { step_index: 1, type: 'PLANNER_RESPONSE', created_at: '2026-12-27T05:40:10Z', input_tokens: 1000, cache_read_tokens: 0, output_tokens: 100 },
+    { step_index: 2, type: 'USER_INPUT', created_at: '2026-12-27T05:45:00Z', content: '<USER_REQUEST>P2</USER_REQUEST>' },
+    { step_index: 3, type: 'GENERIC', created_at: '2026-12-27T05:45:10Z', content: `Created the following subagent conversationId: ${workerId}` },
+    { step_index: 4, type: 'USER_INPUT', created_at: '2026-12-27T05:55:00Z', content: '<USER_REQUEST>P3</USER_REQUEST>' },
+    { step_index: 5, type: 'PLANNER_RESPONSE', created_at: '2026-12-27T05:55:10Z', input_tokens: 2000, cache_read_tokens: 0, output_tokens: 200 }
+  ]);
+  writeJsonl(path.join(brainDir, workerId, '.system_generated', 'logs', 'transcript.jsonl'), [
+    { step_index: 0, type: 'SYSTEM_MESSAGE', created_at: '2026-12-27T05:45:11Z', content: `<SYSTEM_MESSAGE>sender=${mainId}</SYSTEM_MESSAGE>` },
+    // Step during P2
+    { step_index: 1, type: 'PLANNER_RESPONSE', created_at: '2026-12-27T05:46:00Z', input_tokens: 5000, cache_read_tokens: 10000, output_tokens: 500 },
+    // Repeated step_index 1 with updated output_tokens (must NOT double count)
+    { step_index: 1, type: 'PLANNER_RESPONSE', created_at: '2026-12-27T05:46:05Z', input_tokens: 5000, cache_read_tokens: 10000, output_tokens: 1000 },
+    // Step lacking created_at -> must fall back to spawnStepIndex (P2)
+    { step_index: 2, type: 'PLANNER_RESPONSE', input_tokens: 300, cache_read_tokens: 0, output_tokens: 100 },
+    // Step after wakeup during P3 -> must attribute to P3, NOT P2!
+    { step_index: 3, type: 'PLANNER_RESPONSE', created_at: '2026-12-27T05:58:00Z', input_tokens: 8000, cache_read_tokens: 20000, output_tokens: 2000 }
+  ]);
+
+  const entry = { id: mainId, isSubagent: false, spawnedSubagentIds: [workerId] };
+  const map = server.computePromptTokenBreakdown(entry);
+  assert.equal(map.get(1).subagentTokens, 0);
+  assert.equal(map.get(1).subagentCount, 0);
+  assert.equal(map.get(2).subagentTokens, 16400, 'P2 should receive step 1 (16000) + timestamp-less step 2 fallback (400)');
+  assert.equal(map.get(2).subagentCount, 1);
+  assert.equal(map.get(3).subagentTokens, 30000, 'P3 should receive woken worker step 3 (30000)');
+  assert.equal(map.get(3).subagentCount, 1);
+});
+
+test('preload_hud.js clears stale completion bubble on new task start and handles reset-aware delta', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'hud', 'preload_hud.js'), 'utf8');
+  // Verify bubbleStage === 3 is cleared on !hud.wasThinking && thinking transition
+  assert.match(
+    src,
+    /if\s*\(!hud\.wasThinking\s*&&\s*thinking\)\s*\{[\s\S]{0,260}?if\s*\(hud\.bubbleStage\s*===\s*3\)\s*\{[\s\S]{0,180}?clearTurnBubbleTimer\(\);[\s\S]{0,80}?hud\.bubbleStage\s*=\s*0;[\s\S]{0,80}?hud\.turnSummary\s*=\s*null;[\s\S]{0,80}?renderThoughtBubbleContent\(false\);/
+  );
+  // Verify reset5hMs / resetWeekMs stored on turnBaseline and used for reset fallback
+  assert.match(src, /reset5hMs:\s*readBucketResetMs\(fiveH\)/);
+  assert.match(src, /resetWeekMs:\s*readBucketResetMs\(weekly\)/);
+  assert.match(src, /after5ResetMs\s*>\s*\(base\.reset5hMs\s*\|\|\s*0\)\s*\+\s*60000/);
+});
