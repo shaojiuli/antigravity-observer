@@ -6360,9 +6360,13 @@ class AgyCockpitServer {
     const aUsed = Number(afterUsed);
     const bRst = Number(baseResetMs) || 0;
     const aRst = Number(afterResetMs) || 0;
+    const rstAdvanced = bRst > 0 && aRst > bRst + 60000;
+    const sameResetWindow = bRst > 0 && aRst > 0 && Math.abs(aRst - bRst) <= 60000;
+    const usedDrop = bUsed - aUsed;
     const resetOccurred = Boolean(
-      (bRst > 0 && aRst > bRst + 60000) ||
-      (aUsed + 0.1 < bUsed)
+      rstAdvanced ||
+      (!sameResetWindow && usedDrop > 2.0) ||
+      (sameResetWindow && usedDrop >= 15.0)
     );
     if (!resetOccurred) {
       return { delta: Math.max(0, Math.round((aUsed - bUsed) * 100) / 100), resetOccurred: false };

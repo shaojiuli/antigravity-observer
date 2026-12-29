@@ -3280,17 +3280,23 @@
 
         const after5ResetMs = readBucketResetMs(mFiveH);
         const afterWeekResetMs = readBucketResetMs(mWeekly);
+        const same5Reset = (base.reset5hMs || 0) > 0 && after5ResetMs > 0 && Math.abs(after5ResetMs - (base.reset5hMs || 0)) <= 60000;
+        const drop5 = (base.quota5hUsed !== null && after5Used !== null) ? (base.quota5hUsed - after5Used) : 0;
         const reset5h = Boolean(
           base.quota5hUsed !== null &&
           after5Used !== null &&
           (((base.reset5hMs || 0) > 0 && after5ResetMs > (base.reset5hMs || 0) + 60000) ||
-            after5Used + 0.1 < base.quota5hUsed)
+            (!same5Reset && drop5 > 2.0) ||
+            (same5Reset && drop5 >= 15.0))
         );
+        const sameWeekReset = (base.resetWeekMs || 0) > 0 && afterWeekResetMs > 0 && Math.abs(afterWeekResetMs - (base.resetWeekMs || 0)) <= 60000;
+        const dropWeek = (base.quotaWeekUsed !== null && afterWeekUsed !== null) ? (base.quotaWeekUsed - afterWeekUsed) : 0;
         const resetWeek = Boolean(
           base.quotaWeekUsed !== null &&
           afterWeekUsed !== null &&
           (((base.resetWeekMs || 0) > 0 && afterWeekResetMs > (base.resetWeekMs || 0) + 60000) ||
-            afterWeekUsed + 0.1 < base.quotaWeekUsed)
+            (!sameWeekReset && dropWeek > 2.0) ||
+            (sameWeekReset && dropWeek >= 15.0))
         );
         let delta5h = (base.quota5hUsed !== null && after5Used !== null)
           ? (reset5h

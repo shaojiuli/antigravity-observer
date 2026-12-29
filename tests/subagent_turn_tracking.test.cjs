@@ -408,6 +408,16 @@ test('computeWindowDelta and syncTurnQuotaTracking handle mid-turn 5h quota rese
   const norm = server.computeWindowDelta(27.6, 28.9, oldReset5h, oldReset5h, '5h', t0, tPeak);
   assert.deepEqual(norm, { delta: 1.3, resetOccurred: false });
 
+  // API jitter (small downward bounce while resetMs is unchanged) must NOT trigger false reset
+  const jitterWeek = server.computeWindowDelta(24.6, 24.2, resetWeek, resetWeek, 'weekly', t0, tPeak);
+  assert.deepEqual(jitterWeek, { delta: 0, resetOccurred: false });
+  const jitterNoRst = server.computeWindowDelta(24.6, 23.8, 0, 0, 'weekly', t0, tPeak);
+  assert.deepEqual(jitterNoRst, { delta: 0, resetOccurred: false });
+
+  // Sudden large official reset with unchanged resetMs still triggers reset
+  const suddenReset = server.computeWindowDelta(58.4, 0.2, resetWeek, resetWeek, 'weekly', t0, tPeak);
+  assert.deepEqual(suddenReset, { delta: 0.2, resetOccurred: true });
+
   // Reset path with no history file -> fallback to afterUsed
   const fallback = server.computeWindowDelta(27.6, 2.8, oldReset5h, newReset5h, '5h', t0, tEnd);
   assert.deepEqual(fallback, { delta: 2.8, resetOccurred: true });
