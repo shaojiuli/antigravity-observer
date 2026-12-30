@@ -1927,6 +1927,8 @@
       display: flex;
       align-items: center;
       gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
     .qs-select {
       appearance: none;
@@ -3185,6 +3187,9 @@
         quotaStatsCustomEnd: (function () { try { return Number(localStorage.getItem('neko_qs_cend')) || Date.now(); } catch { return Date.now(); } })(),
         quotaStatsMetric: (function () { try { const v = localStorage.getItem('neko_qs_metric'); return (v === 'week' || v === '5h') ? v : 'both'; } catch { return 'both'; } })(),
         quotaStatsPool: (function () { try { return localStorage.getItem('neko_qs_pool') || 'gemini'; } catch { return 'gemini'; } })(),
+        quotaStatsAccount: '',
+        quotaStatsFollowActive: true,
+        quotaStatsLastActiveAccount: '',
         quotaStatsBreakdownUnit: (function () { try { return localStorage.getItem('neko_qs_bd_unit') === 'week' ? 'week' : 'day'; } catch { return 'day'; } })(),
         quotaStatsBreakdownLimit: 14,
         quotaStatsBreakdownWeekLimit: 9,
@@ -6196,6 +6201,9 @@
             range: state.quotaStatsRange || '7d',
             pool: state.quotaStatsPool || 'gemini'
           });
+          if (!state.quotaStatsFollowActive && state.quotaStatsAccount) {
+            qs.set('account', state.quotaStatsAccount);
+          }
           if (state.quotaStatsRange === 'custom') {
             if (state.quotaStatsCustomStart) qs.set('startMs', String(Math.round(state.quotaStatsCustomStart)));
             if (state.quotaStatsCustomEnd) qs.set('endMs', String(Math.round(state.quotaStatsCustomEnd)));
@@ -6205,8 +6213,14 @@
           if (res.ok) {
             const data = await res.json();
             if (data && data.ok) {
+              if (data.activeAccount && state.quotaStatsLastActiveAccount && state.quotaStatsLastActiveAccount !== data.activeAccount) {
+                state.quotaStatsFollowActive = true;
+                state.quotaStatsAccount = data.activeAccount;
+              }
+              if (data.activeAccount) state.quotaStatsLastActiveAccount = data.activeAccount;
               state.quotaStatsData = data;
               state.quotaStatsPool = data.pool || state.quotaStatsPool;
+              if (data.account && state.quotaStatsFollowActive) state.quotaStatsAccount = data.account;
             }
           }
         } catch {} finally {
@@ -6571,6 +6585,7 @@
         const pts = Array.isArray(data.points) ? data.points : [];
         const resets = Array.isArray(data.resets) ? data.resets : [];
         const pools = Array.isArray(data.pools) ? data.pools : [];
+        const accounts = Array.isArray(data.accounts) ? data.accounts : [];
         const remW = typeof cur.remWeek === 'number' ? cur.remWeek : null;
         const rem5 = typeof cur.rem5h === 'number' ? cur.rem5h : null;
         const remWClass = remW === null ? '' : (remW <= 10 ? 'is-red' : (remW <= 30 ? 'is-amber' : 'is-green'));
@@ -6647,6 +6662,16 @@
             '<line x1="' + rx + '" y1="' + padT + '" x2="' + rx + '" y2="' + (padT + plotH) + '" stroke="' + col + '" stroke-dasharray="3 2" stroke-width="1.3" opacity="0.85"/>' +
             '<circle cx="' + rx + '" cy="' + (padT + plotH).toFixed(1) + '" r="3.4" fill="' + col + '" stroke="#ffffff" stroke-width="1"/>';
         }
+
+        const fmtAccLabel = (a) => {
+          const base = a.userName || (a.email === 'default' ? '历史账号' : String(a.email || '').split('@')[0]);
+          return a.isActive ? ('● ' + base) : base;
+        };
+        const accountOptionsHtml = accounts.length > 1
+          ? '<select class="qs-select" id="qs-account-select" data-action="qs-change-account" style="max-width:118px;text-overflow:ellipsis;" title="' + escapeHtml(data.account || '') + '">' +
+              accounts.map((a) => '<option value="' + escapeHtml(a.email) + '"' + (a.email === data.account ? ' selected' : '') + ' title="' + escapeHtml(a.email) + '">' + escapeHtml(fmtAccLabel(a)) + '</option>').join('') +
+            '</select>'
+          : '';
 
         const poolOptionsHtml = pools.length > 1
           ? '<select class="qs-select" id="qs-pool-select" data-action="qs-change-pool">' +
@@ -6748,7 +6773,7 @@
             '<div class="qs-card' + (topCollapsed ? ' is-collapsed' : '') + '">' +
               '<div class="qs-toolbar" style="margin-bottom:' + (topCollapsed ? '0' : '7px') + ';">' +
                 '<span class="qs-date-range-label">' + escapeHtml(fmtSpanTitle(tStart, tEnd)) + '</span>' +
-                '<div class="qs-controls-right">' + poolOptionsHtml + metricSelectHtml + topCollapseBtnHtml + '</div>' +
+                '<div class="qs-controls-right">' + accountOptionsHtml + poolOptionsHtml + metricSelectHtml + topCollapseBtnHtml + '</div>' +
               '</div>' +
               (topCollapsed ? '' : (
               '<div class="qs-seg" style="margin-bottom:8px;">' + rangeBtns + '</div>' +
@@ -7739,6 +7764,15 @@
           state.quotaStatsMetric = val;
           try { localStorage.setItem('neko_qs_metric', val); } catch {}
           renderQuotaStatsTab();
+          return;
+        }
+        const qsAccount = e.target && e.target.closest ? e.target.closest('[data-action="qs-change-account"]') : null;
+        if (qsAccount) {
+          const picked = String(qsAccount.value || '').trim().toLowerCase();
+          const activeAcc = (state.quotaStatsData && state.quotaStatsData.activeAccount) || '';
+          state.quotaStatsAccount = picked;
+          state.quotaStatsFollowActive = Boolean(activeAcc && picked === activeAcc);
+          void fetchQuotaStats(false);
           return;
         }
         const qsPool = e.target && e.target.closest ? e.target.closest('[data-action="qs-change-pool"]') : null;

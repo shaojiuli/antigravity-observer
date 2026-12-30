@@ -5359,16 +5359,16 @@ class AgyCockpitServer {
         );
         const summary = parseUserQuotaSummary(res);
         if (summary && summary.groups.length > 0) {
-          this.applyQuota(summary);
+          this.applyQuota(summary, { skipHistory: true });
         } else {
           if (this.cachedModelQuotas.length === 0) {
             await this.getModelsCatalog(false);
           }
           const fallback = buildQuotaFromModelConfigs(this.cachedModelQuotas);
           if (fallback.groups.length > 0) {
-            this.applyQuota(fallback);
+            this.applyQuota(fallback, { skipHistory: true });
           } else if (summary) {
-            this.applyQuota(null);
+            this.applyQuota(null, { skipHistory: true });
           }
         }
         if (this.cachedQuota && Array.isArray(this.cachedQuota.groups) && this.cachedQuota.groups.length > 0) {
@@ -5379,9 +5379,13 @@ class AgyCockpitServer {
             await this.refreshUserPlanAsync(0);
           }
           const freshPlanAgeMs = Date.now() - (this.cachedPlanInfo.lastOkMs || 0);
-          if (this.cachedPlanInfo.email && freshPlanAgeMs <= 15000) {
+          const planFresh = Boolean(this.cachedPlanInfo.email && freshPlanAgeMs <= 15000);
+          if (planFresh) {
             this.recordAccountQuotaSnapshot(this.cachedPlanInfo, this.cachedQuota);
             this.lastRecordedAccountQuotaSig = nextSig;
+          }
+          if (this.cachedQuota.source === 'quota_summary') {
+            this.recordQuotaHistorySnapshot(this.cachedQuota, planFresh ? this.cachedPlanInfo : null);
           }
         }
       } catch {} finally {
@@ -5393,15 +5397,15 @@ class AgyCockpitServer {
     return this.quotaFetchPromise;
   }
 
-  applyQuota(quota) {
+  applyQuota(quota, options = {}) {
     const signature = JSON.stringify(quota ? [quota.source, quota.groups] : null);
     this.cachedQuota = quota ? { ...quota, fetchedAtMs: Date.now() } : null;
     if (signature !== this.lastQuotaSignature) {
       this.lastQuotaSignature = signature;
       this.stateVersion += 1;
     }
-    if (quota && quota.source === 'quota_summary') {
-      this.recordQuotaHistorySnapshot(quota);
+    if (!options.skipHistory && quota && quota.source === 'quota_summary') {
+      this.recordQuotaHistorySnapshot(quota, this.cachedPlanInfo);
     }
   }
 
@@ -5626,20 +5630,65 @@ class AgyCockpitServer {
     return 'gemini';
   }
 
+  getQuotaHistoryLatestResetMs(accObj) {
+    if (!accObj || !accObj.pools || typeof accObj.pools !== 'object') return 0;
+    const gPts = accObj.pools.gemini && Array.isArray(accObj.pools.gemini.points) ? accObj.pools.gemini.points : [];
+    if (gPts.length > 0 && Array.isArray(gPts[gPts.length - 1])) {
+      return Number(gPts[gPts.length - 1][4]) || 0;
+    }
+    return 0;
+  }
+
+  getQuotaHistoryTotalPoints(accObj) {
+    if (!accObj || !accObj.pools || typeof accObj.pools !== 'object') return 0;
+    let total = 0;
+    for (const p of Object.values(accObj.pools)) {
+      if (p && Array.isArray(p.points)) total += p.points.length;
+    }
+    return total;
+  }
+
   ensureQuotaHistoryLoaded() {
     if (this._quotaHistory) return this._quotaHistory;
     const { historyPath } = this.getQuotaStoragePaths();
-    let store = { version: 1, seededFromUsageMonitor: false, pools: {} };
+    let store = { version: 2, seededFromUsageMonitor: false, accounts: {} };
+    let migratedFromV1 = false;
     try {
       if (fs.existsSync(historyPath)) {
         const parsed = JSON.parse(fs.readFileSync(historyPath, 'utf8'));
-        if (parsed && typeof parsed === 'object' && parsed.pools && typeof parsed.pools === 'object') {
-          store = parsed;
+        if (parsed && typeof parsed === 'object') {
+          if (parsed.version === 2 && parsed.accounts && typeof parsed.accounts === 'object' && !Array.isArray(parsed.accounts)) {
+            store = parsed;
+          } else if (parsed.pools && typeof parsed.pools === 'object') {
+            const hasPoints = Object.values(parsed.pools).some((p) => p && Array.isArray(p.points) && p.points.length > 0);
+            store = {
+              version: 2,
+              seededFromUsageMonitor: Boolean(parsed.seededFromUsageMonitor),
+              accounts: hasPoints
+                ? {
+                    default: {
+                      email: 'default',
+                      userName: '',
+                      planName: '',
+                      updatedAtMs: Date.now(),
+                      pools: parsed.pools
+                    }
+                  }
+                : {}
+            };
+            migratedFromV1 = hasPoints;
+          }
         }
       }
     } catch {}
 
-    if (!store.seededFromUsageMonitor) {
+    if (migratedFromV1) {
+      this._quotaHistory = store;
+      this.saveQuotaHistory();
+      return store;
+    }
+
+    if (!store.seededFromUsageMonitor && Object.keys(store.accounts).length === 0) {
       const umPath = path.join(
         os.homedir(),
         '.gemini',
@@ -5672,17 +5721,28 @@ class AgyCockpitServer {
             }
           }
           if (bestAcc && bestAcc.pools) {
+            const accKey = String(bestAcc.email || '').trim().toLowerCase() || 'default';
+            if (!store.accounts[accKey]) {
+              store.accounts[accKey] = {
+                email: accKey,
+                userName: '',
+                planName: '',
+                updatedAtMs: Number(bestAcc.updatedAtMs) || Date.now(),
+                pools: {}
+              };
+            }
+            const targetPools = store.accounts[accKey].pools;
             for (const [pName, pObj] of Object.entries(bestAcc.pools)) {
               const pKey = this.normalizePoolKey(pName);
               const pts = Array.isArray(pObj && pObj.points) ? pObj.points : [];
               if (pts.length === 0) continue;
-              if (!store.pools[pKey]) {
-                store.pools[pKey] = {
+              if (!targetPools[pKey]) {
+                targetPools[pKey] = {
                   label: pKey === 'claude' ? 'Claude & GPT' : 'Gemini Models',
                   points: []
                 };
               }
-              const existing = store.pools[pKey].points;
+              const existing = targetPools[pKey].points;
               const seenTs = new Set(existing.map((x) => Number(x[0]) || 0));
               for (const pt of pts) {
                 if (!Array.isArray(pt) || pt.length < 3) continue;
@@ -5719,12 +5779,56 @@ class AgyCockpitServer {
     } catch {}
   }
 
-  recordQuotaHistorySnapshot(quota) {
+  recordQuotaHistorySnapshot(quota, planInfo = null) {
     if (!quota || !Array.isArray(quota.groups) || quota.groups.length === 0) return;
     const store = this.ensureQuotaHistoryLoaded();
+    if (!store.accounts || typeof store.accounts !== 'object') store.accounts = {};
     const now = Date.now();
     const cutoff = now - 180 * 24 * 3600 * 1000;
+    const rawEmail = String((planInfo && planInfo.email) || '').trim().toLowerCase();
+    const accKeys = Object.keys(store.accounts);
+
+    // Avoid cross-account pollution: if email is temporarily unavailable and named accounts already exist, skip this tick.
+    let accKey = rawEmail;
+    if (!accKey) {
+      if (accKeys.some((k) => k !== 'default')) return;
+      accKey = 'default';
+    } else if (accKeys.length === 1 && accKeys[0] === 'default') {
+      // One-time claim of legacy 'default' series only if Gemini weekly reset window matches.
+      const geminiGrp = quota.groups.find((g) => g && this.normalizePoolKey(g.key || g.label) === 'gemini');
+      const bw = geminiGrp && Array.isArray(geminiGrp.buckets) ? geminiGrp.buckets.find((b) => b && b.windowKind === 'weekly') : null;
+      const curRstW = bw && typeof bw.resetMs === 'number' ? bw.resetMs : 0;
+      const legacyRstW = this.getQuotaHistoryLatestResetMs(store.accounts.default);
+      if (legacyRstW === 0 || (curRstW > 0 && Math.abs(curRstW - legacyRstW) <= 24 * 3600 * 1000)) {
+        store.accounts[accKey] = {
+          ...store.accounts.default,
+          email: accKey,
+          userName: String((planInfo && planInfo.userName) || '').trim(),
+          planName: String((planInfo && planInfo.planName) || '').trim(),
+          updatedAtMs: now
+        };
+        delete store.accounts.default;
+      }
+    }
+
+    if (!store.accounts[accKey]) {
+      store.accounts[accKey] = {
+        email: accKey,
+        userName: String((planInfo && planInfo.userName) || '').trim(),
+        planName: String((planInfo && planInfo.planName) || '').trim(),
+        updatedAtMs: now,
+        pools: {}
+      };
+    }
+    const accObj = store.accounts[accKey];
+    if (!accObj.pools || typeof accObj.pools !== 'object') accObj.pools = {};
     let changed = false;
+    if (planInfo) {
+      const nextUser = String(planInfo.userName || '').trim();
+      const nextPlan = String(planInfo.planName || '').trim();
+      if (nextUser && accObj.userName !== nextUser) { accObj.userName = nextUser; changed = true; }
+      if (nextPlan && accObj.planName !== nextPlan) { accObj.planName = nextPlan; changed = true; }
+    }
 
     for (const grp of quota.groups) {
       if (!grp || !Array.isArray(grp.buckets)) continue;
@@ -5738,13 +5842,13 @@ class AgyCockpitServer {
       // Skip single-bucket snapshots (e.g. accidental free-tier fallback with only weekly quota)
       if (rem5 === null || remW === null) continue;
 
-      if (!store.pools[pKey]) {
-        store.pools[pKey] = {
+      if (!accObj.pools[pKey]) {
+        accObj.pools[pKey] = {
           label: grp.label || (pKey === 'claude' ? 'Claude & GPT' : 'Gemini Models'),
           points: []
         };
       }
-      const pts = store.pools[pKey].points;
+      const pts = accObj.pools[pKey].points;
       const last = pts.length > 0 ? pts[pts.length - 1] : null;
       const dt = last ? now - (Number(last[0]) || 0) : Infinity;
       const diff5 = last && rem5 !== null && last[1] !== null ? Math.abs(rem5 - last[1]) : (last && rem5 !== last[1] ? 1 : 0);
@@ -5769,6 +5873,7 @@ class AgyCockpitServer {
           const idx = pts.findIndex((p) => p[0] >= cutoff);
           if (idx > 0) pts.splice(0, idx);
         }
+        accObj.updatedAtMs = now;
         changed = true;
       }
     }
@@ -5872,14 +5977,51 @@ class AgyCockpitServer {
 
   async handleQuotaHistoryRequest(query = {}) {
     const store = this.ensureQuotaHistoryLoaded();
+    const accountsMap = (store.accounts && typeof store.accounts === 'object') ? store.accounts : {};
+    const activeEmail = String((this.cachedPlanInfo && this.cachedPlanInfo.email) || '').trim().toLowerCase();
+    const accountKeysSet = new Set(Object.keys(accountsMap));
+    if (activeEmail) accountKeysSet.add(activeEmail);
+    const accountsList = [...accountKeysSet]
+      .filter(Boolean)
+      .map((k) => {
+        const a = accountsMap[k];
+        return {
+          email: k,
+          userName: (a && a.userName) || (k === activeEmail && this.cachedPlanInfo ? this.cachedPlanInfo.userName || '' : ''),
+          planName: (a && a.planName) || (k === activeEmail && this.cachedPlanInfo ? this.cachedPlanInfo.planName || '' : ''),
+          updatedAtMs: (a && Number(a.updatedAtMs)) || (k === activeEmail ? Date.now() : 0),
+          isActive: Boolean(activeEmail && k === activeEmail),
+          totalPoints: this.getQuotaHistoryTotalPoints(a)
+        };
+      })
+      .sort((a, b) => {
+        if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
+        return b.updatedAtMs - a.updatedAtMs;
+      });
+
+    const requestedAccRaw = String(query.account || '').trim().toLowerCase();
+    let reqAccount = '';
+    if (requestedAccRaw && accountKeysSet.has(requestedAccRaw)) {
+      reqAccount = requestedAccRaw;
+    } else if (activeEmail && accountKeysSet.has(activeEmail)) {
+      reqAccount = activeEmail;
+    } else if (accountsList.length > 0) {
+      reqAccount = accountsList[0].email;
+    } else {
+      reqAccount = 'default';
+    }
+    const isActiveAccount = activeEmail ? (reqAccount === activeEmail) : (accountsList.length <= 1);
+    const activeAccObj = accountsMap[reqAccount] || { email: reqAccount, pools: {} };
+    const poolsMap = (activeAccObj.pools && typeof activeAccObj.pools === 'object') ? activeAccObj.pools : {};
+
     const rawRange = String(query.range || '7d');
     const rangeMap = { today: '24h', week: '7d', month: '30d' };
     const normRange = rangeMap[rawRange] || rawRange;
     const allowedRanges = new Set(['cycle', '24h', '7d', '14d', '30d', 'all', 'custom']);
     const range = allowedRanges.has(normRange) ? normRange : '7d';
-    const poolKeys = Object.keys(store.pools || {});
+    const poolKeys = Object.keys(poolsMap);
     const reqPool = this.normalizePoolKey(query.pool || (poolKeys.includes('gemini') ? 'gemini' : (poolKeys[0] || 'gemini')));
-    const poolObj = (store.pools && store.pools[reqPool]) || { label: reqPool === 'claude' ? 'Claude & GPT' : 'Gemini Models', points: [] };
+    const poolObj = poolsMap[reqPool] || { label: reqPool === 'claude' ? 'Claude & GPT' : 'Gemini Models', points: [] };
     const rawPts = Array.isArray(poolObj.points) ? poolObj.points : [];
     const allPts = this.cleanQuotaSeriesGlitches(rawPts);
 
@@ -5889,11 +6031,14 @@ class AgyCockpitServer {
       ? await this.fetchResetGeminiResets(false)
       : [];
 
-    const activeGrpPre = this.cachedQuota && Array.isArray(this.cachedQuota.groups)
+    const activeGrpPre = isActiveAccount && this.cachedQuota && Array.isArray(this.cachedQuota.groups)
       ? this.cachedQuota.groups.find((g) => this.normalizePoolKey(g.key || g.label) === reqPool)
       : null;
     const bWPre = activeGrpPre && Array.isArray(activeGrpPre.buckets) ? activeGrpPre.buckets.find((b) => b.windowKind === 'weekly') : null;
-    const curResetWeekMs = bWPre && typeof bWPre.resetMs === 'number' ? bWPre.resetMs : 0;
+    const lastPtPre = allPts.length > 0 ? allPts[allPts.length - 1] : null;
+    const curResetWeekMs = bWPre && typeof bWPre.resetMs === 'number'
+      ? bWPre.resetMs
+      : (lastPtPre ? (Number(lastPtPre[4]) || 0) : 0);
 
     let windowStartMs = now - 7 * 24 * 3600 * 1000;
     let windowEndMs = now;
@@ -5922,6 +6067,7 @@ class AgyCockpitServer {
     for (const lr of localResets) {
       let matched = null;
       for (let oi = 0; oi < officialEvents.length; oi++) {
+        if (matchedOfficialIdx.has(oi)) continue;
         const oe = officialEvents[oi];
         // Local observation may occur up to 36h after the official announcement when user next opens app
         if (lr.ts >= oe.ts - 6 * 3600 * 1000 && lr.ts <= oe.ts + 36 * 3600 * 1000) {
@@ -6034,7 +6180,7 @@ class AgyCockpitServer {
       sampled = [...keep].sort((a, b) => a - b).map((i) => seriesRaw[i]);
     }
 
-    const activeGrp = this.cachedQuota && Array.isArray(this.cachedQuota.groups)
+    const activeGrp = isActiveAccount && this.cachedQuota && Array.isArray(this.cachedQuota.groups)
       ? this.cachedQuota.groups.find((g) => this.normalizePoolKey(g.key || g.label) === reqPool)
       : null;
     const b5 = activeGrp && Array.isArray(activeGrp.buckets) ? activeGrp.buckets.find((b) => b.windowKind === '5h') : null;
@@ -6046,12 +6192,16 @@ class AgyCockpitServer {
 
     return {
       ok: true,
+      account: reqAccount,
+      activeAccount: activeEmail,
+      isActiveAccount,
+      accounts: accountsList,
       pool: reqPool,
       poolLabel: poolObj.label || reqPool,
       pools: (poolKeys.length > 0 ? poolKeys : ['gemini']).map((k) => ({
         key: k,
-        label: (store.pools[k] && store.pools[k].label) || k,
-        count: (store.pools[k] && Array.isArray(store.pools[k].points)) ? store.pools[k].points.length : 0
+        label: (poolsMap[k] && poolsMap[k].label) || k,
+        count: (poolsMap[k] && Array.isArray(poolsMap[k].points)) ? poolsMap[k].points.length : 0
       })),
       range,
       windowStartMs,
@@ -6061,8 +6211,8 @@ class AgyCockpitServer {
       current: {
         rem5h: b5 && typeof b5.remainingPct === 'number' ? b5.remainingPct : (lastPt ? lastPt[1] : null),
         remWeek: bW && typeof bW.remainingPct === 'number' ? bW.remainingPct : (lastPt ? lastPt[2] : null),
-        reset5hMs: b5 && typeof b5.resetMs === 'number' ? b5.resetMs : 0,
-        resetWeekMs: bW && typeof bW.resetMs === 'number' ? bW.resetMs : 0
+        reset5hMs: b5 && typeof b5.resetMs === 'number' ? b5.resetMs : (lastPt ? (Number(lastPt[3]) || 0) : 0),
+        resetWeekMs: bW && typeof bW.resetMs === 'number' ? bW.resetMs : (lastPt ? (Number(lastPt[4]) || 0) : 0)
       },
       summary: {
         weekDropTotal: Math.round(weekDropTotal * 10) / 10,
@@ -6376,7 +6526,13 @@ class AgyCockpitServer {
       const { historyPath } = this.getQuotaStoragePaths();
       if (historyPath && fs.existsSync(historyPath)) {
         const raw = JSON.parse(fs.readFileSync(historyPath, 'utf8'));
-        const pools = raw && raw.pools && typeof raw.pools === 'object' ? raw.pools : {};
+        const activeEmail = String((this.cachedPlanInfo && this.cachedPlanInfo.email) || '').trim().toLowerCase();
+        const pools = (raw && raw.version === 2 && raw.accounts && typeof raw.accounts === 'object')
+          ? ((activeEmail && raw.accounts[activeEmail] && raw.accounts[activeEmail].pools) ||
+             (raw.accounts.default && raw.accounts.default.pools) ||
+             (Object.values(raw.accounts)[0] && Object.values(raw.accounts)[0].pools) ||
+             {})
+          : (raw && raw.pools && typeof raw.pools === 'object' ? raw.pools : {});
         const pool = pools[poolKey] || Object.values(pools).find((p) => p && /gemini/i.test(String(p.label || ''))) || null;
         const pts = pool && Array.isArray(pool.points) ? pool.points : [];
         const minTs = (Number(startedAt) || 0) - 5000;
